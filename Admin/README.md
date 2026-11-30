@@ -40,6 +40,19 @@ Optional settings: copy `.env.example` to `.env.local` (`API_URL`, `NEXT_PUBLIC_
 A size can be added to the bag only when it has a **selling price** and isn't out of stock.
 Open the product → *Sizes, prices & stock* → enter the price → **Save**. Leave *Stock qty* blank if you don't track stock.
 
+## Bulk upload (CSV / Excel)
+
+*Products → Bulk upload* creates or updates many products at once from a CSV or `.xlsx` file (max 5 MB / 2000 rows).
+
+- **One row per bottle size**; rows with the same `slug` are one product. An existing slug updates that product, a new
+  slug creates it (new products need the columns marked * in the page's column guide, and start hidden unless `published` is `yes`).
+- **Blank cells and missing columns are left unchanged**, so a price update only needs `slug`, `size_ml`, `price_inr`.
+- *Download template* gives the columns with an example; *Export current products* gives the whole catalogue in the
+  same format to edit in Excel and upload back.
+- Uploading shows a preview of every change and every problem (by row and column). Nothing is saved until you click
+  **Import**, and the file is applied all-or-nothing. Imports are recorded in the audit log.
+- Prices need the `pricing:write` permission and stock needs `inventory:write` (both included in STAFF and ADMIN).
+
 ## Photos
 
 *Upload photos* saves the file into the storefront's `web/public/images/products/` folder (via the API's

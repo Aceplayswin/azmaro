@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { adminCatalogueRoutes } from "../modules/admin/admin.catalogue.routes";
+import { adminImportRoutes } from "../modules/admin/admin.import.routes";
 import { adminOperationsRoutes } from "../modules/admin/admin.operations.routes";
 import { adminInsightsRoutes } from "../modules/admin/admin.insights.routes";
 import { adminSystemRoutes } from "../modules/admin/admin.system.routes";
@@ -37,6 +38,7 @@ export function buildV1Router() {
     faqsRoutes,
     configRoutes,
     adminCatalogueRoutes,
+    adminImportRoutes,
     adminOperationsRoutes,
     adminSystemRoutes,
     adminInsightsRoutes,

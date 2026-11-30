@@ -104,6 +104,41 @@ export interface Category {
   productCount: number;
 }
 
+/** Bulk product upload (POST /admin/products/import). */
+export interface ImportIssue {
+  /** Spreadsheet row number (header = 1), or null for file-level problems. */
+  row: number | null;
+  column: string | null;
+  message: string;
+}
+
+export interface ImportItem {
+  row: number;
+  slug: string;
+  name: string;
+  action: "create" | "update" | "unchanged";
+  changes: string[];
+}
+
+export interface ImportReport {
+  fileType: "csv" | "xlsx";
+  rowCount: number;
+  columns: string[];
+  summary: { productsToCreate: number; productsToUpdate: number; productsUnchanged: number; sizesToCreate: number; sizesToUpdate: number };
+  errorCount: number;
+  errors: ImportIssue[];
+  warnings: ImportIssue[];
+  items: ImportItem[];
+  applied: boolean;
+}
+
+export interface ImportTemplate {
+  columns: Array<{ key: string; label: string; help: string; requiredForNew: boolean; scope: "key" | "size" | "product" }>;
+  examples: Array<Record<string, string>>;
+  maxRows: number;
+  maxBytes: number;
+}
+
 export const STOCK_LABEL: Record<StockStatus, string> = {
   IN_STOCK: "In stock",
   LOW_STOCK: "Low stock",

@@ -18,43 +18,11 @@ import path from "node:path";
 import { closeDb, db, insert, newId, sql, transaction, type StockStatus } from "../src/db";
 import { recomputeMinPrice } from "../src/modules/catalogue/products.service";
 import { money } from "../src/utils/money";
-
-/** Excel "CSV UTF-8" exports start with a byte-order mark. */
-const stripBom = (t: string) => (t.charCodeAt(0) === 0xfeff ? t.slice(1) : t);
+import { parseCsv, stripBom } from "../src/utils/spreadsheet";
 
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
 const file = path.resolve(args.find((a) => !a.startsWith("--")) ?? "data/pricing.csv");
-
-function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = "";
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i]!;
-    if (quoted) {
-      if (ch === '"' && text[i + 1] === '"') {
-        cell += '"';
-        i++;
-      } else if (ch === '"') quoted = false;
-      else cell += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ",") {
-      row.push(cell);
-      cell = "";
-    } else if (ch === "\n" || ch === "\r") {
-      if (ch === "\r" && text[i + 1] === "\n") i++;
-      row.push(cell);
-      if (row.some((c) => c.trim())) rows.push(row);
-      row = [];
-      cell = "";
-    } else cell += ch;
-  }
-  row.push(cell);
-  if (row.some((c) => c.trim())) rows.push(row);
-  return rows;
-}
 
 interface Line {
   line: number;
@@ -71,7 +39,7 @@ async function main() {
   if (!existsSync(file)) throw new Error(`Pricing file not found: ${file}`);
   const [header, ...data] = parseCsv(stripBom(readFileSync(file, "utf8")));
   if (!header) throw new Error("CSV is empty.");
-  const col = (name: string) => header.findIndex((h) => h.trim().toLowerCase() === name);
+  const col = (name: string) => header.cells.findIndex((h) => h.trim().toLowerCase() === name);
   const idx = { slug: col("slug"), size: col("size_ml"), price: col("price_inr"), mrp: col("mrp_inr"), sku: col("sku"), stock: col("stock_status"), qty: col("stock_qty") };
   if (idx.slug < 0 || idx.size < 0 || idx.price < 0) throw new Error("CSV must include slug, size_ml and price_inr columns.");
 
@@ -86,8 +54,7 @@ async function main() {
   const products = new Map((await db.many<{ id: string; slug: string }>(sql`SELECT id, slug FROM products`)).map((p) => [p.slug, p.id]));
   const problems: string[] = [];
   const lines: Line[] = [];
-  data.forEach((r, i) => {
-    const line = i + 2;
+  data.forEach(({ line, cells: r }) => {
     try {
       const slug = r[idx.slug]?.trim() ?? "";
       if (!products.has(slug)) throw new Error(`unknown slug "${slug}"`);

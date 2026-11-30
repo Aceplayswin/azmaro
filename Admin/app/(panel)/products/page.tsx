@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, ImageOff, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, ImageOff, Pencil, Plus, RefreshCw, Search, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -219,6 +219,9 @@ function ProductsView() {
           <button className="btn" onClick={exportCsv} disabled={busy}>
             <Download size={14} /> Export CSV
           </button>
+          <Link href="/products/import" className="btn">
+            <Upload size={14} /> Bulk upload
+          </Link>
           <Link href="/products/new" className="btn btn-primary">
             <Plus size={14} /> New product
           </Link>

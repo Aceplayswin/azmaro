@@ -1,8 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { Request } from "express";
 import { z } from "zod";
 import { env } from "../../config/env";
+import { readBody } from "../../utils/body";
 import { randomToken } from "../../utils/crypto";
 import {
   db,
@@ -23,7 +23,7 @@ import {
   type Sql,
 } from "../../db";
 import { moduleRouter } from "../../routes/router";
-import { AppError, conflict, notFound, unprocessable } from "../../utils/errors";
+import { conflict, notFound, unprocessable } from "../../utils/errors";
 import { money, toAmount } from "../../utils/money";
 import { buildMeta, paginationQuery, toSkipTake } from "../../utils/pagination";
 import { created, ok, paginated } from "../../utils/response";
@@ -39,7 +39,7 @@ const nullableMoney = z
   .transform((v) => (v === null || v === "" ? null : String(v)))
   .refine((v) => v === null || (/^\d{1,8}(\.\d{1,2})?$/.test(v) && Number(v) > 0), "Use a positive amount with up to 2 decimals, or null.");
 
-const variantInput = z.object({
+export const variantInput = z.object({
   sizeMl: z.number().int().positive().max(5000),
   sku: z.string().trim().max(64).nullable().optional(),
   price: nullableMoney.optional(),
@@ -462,18 +462,6 @@ const IMAGE_SIGNATURES: Array<{ ext: string; test: (b: Buffer) => boolean }> = [
   { ext: "avif", test: (b) => b.toString("ascii", 4, 12) === "ftypavif" || b.toString("ascii", 4, 12) === "ftypavis" },
 ];
 
-/** Read the raw request body (only after auth has passed), refusing anything over `limit` bytes. */
-async function readBody(req: Request, limit: number): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size > limit) throw new AppError(413, "PAYLOAD_TOO_LARGE", `Images must be ${limit / 1024 / 1024} MB or smaller.`);
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
-}
-
 const uploadQuery = z.object({
   alt: z.string().trim().max(255).optional(),
   status: z.enum(["APPROVED", "PENDING_REVIEW", "REJECTED"]).default("APPROVED"),
@@ -494,7 +482,7 @@ r.post("/products/:id/images/upload", {
     sql`SELECT p.slug, p.name, b.name AS brandName FROM products p JOIN brands b ON b.id = p.brandId WHERE p.id = ${productId}`,
   );
   if (!product) throw notFound("Product");
-  const body = await readBody(req, MAX_UPLOAD_BYTES);
+  const body = await readBody(req, MAX_UPLOAD_BYTES, `Images must be ${MAX_UPLOAD_BYTES / 1024 / 1024} MB or smaller.`);
   const kind = IMAGE_SIGNATURES.find((s) => s.test(body));
   if (!kind) throw unprocessable("Upload a JPEG, PNG, WebP or AVIF image.", undefined, "UNSUPPORTED_IMAGE");
 

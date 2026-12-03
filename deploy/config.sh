@@ -2,7 +2,7 @@
 # Change a value here, push, and the next deploy applies it.
 
 APP_DIR=/var/www/azmaro          # the repo as-is: API/, Admin/, web/, deploy/
-DEPLOY_USER=ubuntu               # owns the app and runs PM2
+DEPLOY_USER=root                 # owns the app and runs PM2 (must match the workflow's SERVER_USER)
 BACKUP_DIR=/var/backups/azmaro   # DB dump taken before each deploy's migrations
 
 WEB_DOMAIN=azmaro.dollara.tech

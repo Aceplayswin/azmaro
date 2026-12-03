@@ -1,7 +1,7 @@
 # Production deployment (CI/CD)
 
 Every push to `main` runs [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) against the EC2 server
-`189.72.189.107` (Ubuntu, user `ubuntu`). The first run turns a fresh instance into a working server. Later runs
+`189.72.189.107` (Ubuntu, user `root`, password login from the `SSH_PASSWORD` secret). The first run turns a fresh instance into a working server. Later runs
 deploy the new code. Every step is idempotent. You can also run it by hand: **Actions → Deploy → Run workflow**.
 
 | Domain | App | Port |
@@ -16,7 +16,7 @@ deploy the new code. Every step is idempotent. You can also run it by hand: **Ac
    SSL is issued on the first deploy after DNS points here.
 2. **AWS security group (inbound):** 22, 80 and 443 from anywhere. For remote MySQL, open 3306 **only to your IP**.
 3. **GitHub → Settings → Secrets and variables → Actions:**
-   - Secret `SSH_PRIVATE_KEY`: the contents of `Azmaro.pem`
+   - Secret `SSH_PASSWORD`: the server's root password (the server must allow `PasswordAuthentication yes`)
    - Secret `API_ENV`: the contents of `API/.env.production` (git-ignored, never commit it)
    - Variable `CERTBOT_EMAIL` (optional): email for Let's Encrypt expiry notices
 4. **Database to import (optional):** put a dump at `deploy/database/azmaro.sql` (or `.sql.gz`). It is imported
@@ -53,7 +53,7 @@ The repo is deployed as-is:
 |---|---|---|
 | rsync the repo to `/var/www/azmaro` (node_modules, builds, `.env` files and uploads are kept). Write `API/.env` from `API_ENV` | workflow | – |
 | Swap, Node.js 24, npm, PM2 + boot service, nginx, MySQL, certbot. MySQL listens on `0.0.0.0` (remote access). DB + user (`localhost` and `%`) from `DB_USER` / `DB_PASSWORD` / `DB_NAME` | [`provision.sh`](provision.sh) | root |
-| `npm ci` (only when `package-lock.json` changed) and `npm run build` in API, web and Admin. DB import or seed when empty, else backup + migrations. `pm2 startOrReload`, health checks | [`deploy.sh`](deploy.sh) | ubuntu |
+| `npm ci` (only when `package-lock.json` changed) and `npm run build` in API, web and Admin. DB import or seed when empty, else backup + migrations. `pm2 startOrReload`, health checks | [`deploy.sh`](deploy.sh) | root |
 | Copy [`nginx/azmaro.conf`](nginx/azmaro.conf) → `/etc/nginx/sites-available/azmaro.conf`, enable it, then `certbot --nginx --redirect` per domain (auto-renews) | [`nginx-ssl.sh`](nginx-ssl.sh) | root |
 
 The storefront and admin panel are briefly unavailable while `npm run build` runs on each deploy.
@@ -65,7 +65,7 @@ and admin panel are in [`env/web.env`](env/web.env) and [`env/admin.env`](env/ad
 ## Day-to-day
 
 ```bash
-ssh -i Azmaro.pem ubuntu@189.72.189.107
+ssh root@189.72.189.107
 pm2 ls                              # azmaro-api, azmaro-web, azmaro-admin
 pm2 logs azmaro-api --lines 100
 pm2 restart azmaro-web

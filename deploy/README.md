@@ -1,7 +1,7 @@
 # Production deployment (CI/CD)
 
 Every push to `main` runs [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) against the EC2 server
-`35.154.146.177` (Ubuntu, user `ubuntu`). The first run turns a fresh instance into a working server. Later runs
+`189.72.189.107` (Ubuntu, user `ubuntu`). The first run turns a fresh instance into a working server. Later runs
 deploy the new code. Every step is idempotent. You can also run it by hand: **Actions → Deploy → Run workflow**.
 
 | Domain | App | Port |
@@ -12,7 +12,7 @@ deploy the new code. Every step is idempotent. You can also run it by hand: **Ac
 
 ## One-time setup
 
-1. **DNS:** create **A records** pointing to `35.154.146.177` for `azmaro`, `admin.azmaro` and `api.azmaro`.
+1. **DNS:** create **A records** pointing to `189.72.189.107` for `azmaro`, `admin.azmaro` and `api.azmaro`.
    SSL is issued on the first deploy after DNS points here.
 2. **AWS security group (inbound):** 22, 80 and 443 from anywhere. For remote MySQL, open 3306 **only to your IP**.
 3. **GitHub → Settings → Secrets and variables → Actions:**
@@ -65,7 +65,7 @@ and admin panel are in [`env/web.env`](env/web.env) and [`env/admin.env`](env/ad
 ## Day-to-day
 
 ```bash
-ssh -i Azmaro.pem ubuntu@35.154.146.177
+ssh -i Azmaro.pem ubuntu@189.72.189.107
 pm2 ls                              # azmaro-api, azmaro-web, azmaro-admin
 pm2 logs azmaro-api --lines 100
 pm2 restart azmaro-web
@@ -73,4 +73,4 @@ sudo nginx -t && sudo systemctl reload nginx
 sudo certbot certificates           # SSL status
 ```
 
-Remote MySQL: host `35.154.146.177`, port `3306`, plus `DB_USER`, `DB_PASSWORD` and `DB_NAME` from `API_ENV`.
+Remote MySQL: host `189.72.189.107`, port `3306`, plus `DB_USER`, `DB_PASSWORD` and `DB_NAME` from `API_ENV`.

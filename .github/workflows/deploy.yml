@@ -1,15 +1,3 @@
-# Push to main → the repo is synced to /var/www/azmaro on the EC2 server (same folder structure),
-# the server is provisioned (first run), the apps are installed, built and restarted with PM2,
-# nginx is configured from deploy/nginx/azmaro.conf and SSL is installed with certbot.
-# Every step is idempotent, so re-running is safe.
-#
-# Required repository secrets (Settings → Secrets and variables → Actions):
-#   SSH_PRIVATE_KEY   contents of Azmaro.pem
-#   API_ENV           contents of API/.env.production (written to /var/www/azmaro/API/.env)
-# Optional repository variables:
-#   CERTBOT_EMAIL     email for Let's Encrypt expiry notices
-#   SERVER_HOST       defaults to 35.154.146.177
-#   SERVER_USER       defaults to ubuntu
 name: Deploy
 
 on:
@@ -22,10 +10,11 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SERVER_HOST: ${{ vars.SERVER_HOST || '35.154.146.177' }}
-  SERVER_USER: ${{ vars.SERVER_USER || 'ubuntu' }}
+  SERVER_HOST: ${{ vars.SERVER_HOST || '189.72.189.107' }}
+  SERVER_USER: ${{ vars.SERVER_USER || 'root' }}
   CERTBOT_EMAIL: ${{ vars.CERTBOT_EMAIL }}
   APP_DIR: /var/www/azmaro
+  SSHPASS: ${{ secrets.SSH_PASSWORD }}
 
 jobs:
   deploy:
@@ -36,28 +25,30 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v5
 
-      - name: Set up SSH
-        env:
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      - name: Set up SSH (password login via sshpass)
         run: |
-          if [ -z "$SSH_PRIVATE_KEY" ]; then
-            echo "::error::Add the SSH_PRIVATE_KEY repository secret (contents of Azmaro.pem)."
+          if [ -z "$SSHPASS" ]; then
+            echo "::error::Add the SSH_PASSWORD repository secret (the server user's SSH password)."
             exit 1
           fi
+          command -v sshpass >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q sshpass; }
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -T 20 -H "$SERVER_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           cat >> ~/.ssh/config <<EOF
           Host server
             HostName $SERVER_HOST
             User $SERVER_USER
-            IdentityFile ~/.ssh/deploy_key
-            IdentitiesOnly yes
+            PreferredAuthentications password,keyboard-interactive
+            PubkeyAuthentication no
             ServerAliveInterval 30
             ServerAliveCountMax 20
           EOF
-          ssh server 'echo "connected to $(hostname)"'
+          # Every later "ssh"/"rsync" goes through sshpass, which reads the password from $SSHPASS.
+          install -m 755 -d ~/bin
+          printf '#!/bin/sh\nexec sshpass -e /usr/bin/ssh "$@"\n' > ~/bin/ssh
+          chmod 755 ~/bin/ssh
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          ~/bin/ssh server 'echo "connected to $(hostname)"'
 
       - name: Prepare /var/www/azmaro
         run: |
@@ -103,7 +94,7 @@ jobs:
         # --delete mirrors the repo; excluded paths (node_modules, builds, .env files) and
         # admin-uploaded product photos on the server are left alone.
         run: |
-          rsync -az --delete \
+          rsync -az --delete -e "$HOME/bin/ssh" \
             --exclude '.git/' --exclude 'node_modules/' --exclude '.next/' \
             --exclude 'API/dist/' --exclude 'API/mysql-data/' --exclude 'API/coverage/' \
             --exclude '*.pem' --exclude '.env' --exclude '.env.*' --exclude '*.tsbuildinfo' \

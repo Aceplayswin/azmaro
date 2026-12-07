@@ -5,9 +5,14 @@ APP_DIR=/var/www/azmaro          # the repo as-is: API/, Admin/, web/, deploy/
 DEPLOY_USER=root                 # owns the app and runs PM2 (must match the workflow's SERVER_USER)
 BACKUP_DIR=/var/backups/azmaro   # DB dump taken before each deploy's migrations
 
-WEB_DOMAIN=azmaro.dollara.tech
-ADMIN_DOMAIN=admin.azmaro.dollara.tech
-API_DOMAIN=api.azmaro.dollara.tech
+WEB_DOMAIN=azmaroperfumes.in            # main domain (storefront)
+WWW_DOMAIN=www.azmaroperfumes.in        # redirects to WEB_DOMAIN
+ADMIN_DOMAIN=admin.azmaroperfumes.in
+API_DOMAIN=api.azmaroperfumes.in
+# Keep in sync with nginx/azmaro.conf (server_name lines).
+
+# Retired domains: nginx-ssl.sh deletes their certificates so certbot stops trying to renew them.
+OLD_DOMAINS="azmaro.dollara.tech admin.azmaro.dollara.tech api.azmaro.dollara.tech"
 
 # Local ports (bound to 127.0.0.1 – only nginx is public).
 # Keep in sync with ecosystem.config.cjs and nginx/azmaro.conf.

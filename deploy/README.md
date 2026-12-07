@@ -6,18 +6,22 @@ deploy the new code. Every step is idempotent. You can also run it by hand: **Ac
 
 | Domain | App | Port |
 |---|---|---|
-| https://azmaro.dollara.tech | storefront (`web/`) | 3000 |
-| https://admin.azmaro.dollara.tech | admin panel (`Admin/`) | 3001 |
-| https://api.azmaro.dollara.tech | API (`API/`), Swagger at `/api/docs` | 4000 |
+| https://azmaroperfumes.in | storefront (`web/`) | 3000 |
+| https://www.azmaroperfumes.in | redirects to https://azmaroperfumes.in | – |
+| https://admin.azmaroperfumes.in | admin panel (`Admin/`) | 3001 |
+| https://api.azmaroperfumes.in | API (`API/`), Swagger at `/api/docs` | 4000 |
 
 ## One-time setup
 
-1. **DNS:** create **A records** pointing to `189.72.189.107` for `azmaro`, `admin.azmaro` and `api.azmaro`.
-   SSL is issued on the first deploy after DNS points here.
+1. **DNS** (at the registrar of `azmaroperfumes.in`): create **A records** pointing to `189.72.189.107` for
+   `@` (the bare domain), `www`, `admin` and `api`. SSL is issued on the first deploy after DNS points here.
+   The old `*.azmaro.dollara.tech` domains are retired: their certificates are deleted on the next deploy, and
+   their DNS records can be removed.
 2. **AWS security group (inbound):** 22, 80 and 443 from anywhere. For remote MySQL, open 3306 **only to your IP**.
 3. **GitHub → Settings → Secrets and variables → Actions:**
    - Secret `SSH_PASSWORD`: the server's root password (the server must allow `PasswordAuthentication yes`)
-   - Secret `API_ENV`: the contents of `API/.env.production` (git-ignored, never commit it)
+   - Secret `API_ENV`: the contents of `API/.env.production` (git-ignored, never commit it). It must contain
+     `CORS_ORIGINS=https://azmaroperfumes.in,https://admin.azmaroperfumes.in` and `APP_URL=https://azmaroperfumes.in`
    - Variable `CERTBOT_EMAIL` (optional): email for Let's Encrypt expiry notices
 4. **Database to import (optional):** put a dump at `deploy/database/azmaro.sql` (or `.sql.gz`). It is imported
    **only when the server database is empty**. To dump the local dev database (`npm run db:start` in `API/` first):

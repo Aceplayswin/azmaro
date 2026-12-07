@@ -117,7 +117,7 @@ jobs:
             echo "### Deployment"
             echo "| URL | Status |"
             echo "|---|---|"
-            for url in https://azmaro.dollara.tech https://admin.azmaro.dollara.tech https://api.azmaro.dollara.tech/api/v1/health; do
+            for url in https://azmaroperfumes.in https://www.azmaroperfumes.in https://admin.azmaroperfumes.in https://api.azmaroperfumes.in/api/v1/health; do
               code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$url") || code="unreachable (no SSL/DNS yet?)"
               echo "| $url | $code |"
             done

@@ -14,6 +14,7 @@ import {
   SHIPMENT_STATUSES,
   type AddressRow,
   type ContactMessageRow,
+  type Db,
   type CouponRow,
   type FaqRow,
   type NewsletterSubscriberRow,
@@ -221,22 +222,27 @@ r.post("/shipments/:id/refresh", { summary: "Pull latest scans from the courier"
 
 // ─────────── Customers ───────────
 
+const customerAccounts = sql`FROM users u JOIN roles r ON r.id = u.roleId AND r.name = 'CUSTOMER'`;
+
+async function lockCustomer(tx: Db, userId: string) {
+  if (!(await tx.one(sql`SELECT u.id ${customerAccounts} WHERE u.id = ${userId} FOR UPDATE`))) throw notFound("Customer");
+}
+
 r.get("/customers", { summary: "Customers (admin only – contains personal data)", auth: "admin", permission: "customers:read", query: customerQuery }, async (req, res) => {
   const q = customerQuery.parse(req.query);
   const condition = where([
     q.q ? sql`(u.email LIKE ${likeContains(q.q.toLowerCase())} OR u.name LIKE ${likeContains(q.q)})` : raw(""),
     q.role ? sql`r.name = ${q.role}` : raw(""),
   ]);
-  const from = raw("FROM users u JOIN roles r ON r.id = u.roleId");
   const [total, rows] = await Promise.all([
-    db.one<{ n: number }>(sql`SELECT COUNT(*) AS n ${from} ${condition}`),
+    db.one<{ n: number }>(sql`SELECT COUNT(*) AS n ${customerAccounts} ${condition}`),
     db.many<UserRow & { roleName: string; orderCount: number; addressCount: number; location: string | null; totalSpent: Decimal | null }>(sql`
       SELECT u.*, r.name AS roleName,
         (SELECT COUNT(*) FROM orders o WHERE o.userId = u.id) AS orderCount,
         (SELECT COUNT(*) FROM addresses a WHERE a.userId = u.id) AS addressCount,
         (SELECT CONCAT(a.city, ', ', a.state, ' ', a.pin) FROM addresses a WHERE a.userId = u.id ORDER BY a.isDefault DESC, a.createdAt DESC LIMIT 1) AS location,
         (SELECT SUM(o.total) FROM orders o WHERE o.userId = u.id AND o.status <> 'CANCELLED' AND o.isTest = 0) AS totalSpent
-      ${from} ${condition}
+      ${customerAccounts} ${condition}
       ORDER BY u.createdAt DESC, u.id DESC ${limitOffset(toSkipTake(q))}`),
   ]);
   return paginated(
@@ -262,10 +268,9 @@ r.get("/customers", { summary: "Customers (admin only – contains personal data
 
 r.get("/customers/:id", { summary: "Customer detail with order summary", auth: "admin", permission: "customers:read" }, async (req, res) => {
   const userId = id.parse(req.params.id);
-  const user = await db.one<UserRow>(sql`SELECT * FROM users WHERE id = ${userId}`);
+  const user = await db.one<UserRow & { role: string }>(sql`SELECT u.*, r.name AS role ${customerAccounts} WHERE u.id = ${userId}`);
   if (!user) throw notFound("Customer");
-  const [role, addresses, orders] = await Promise.all([
-    db.one<RoleRow>(sql`SELECT * FROM roles WHERE id = ${user.roleId}`),
+  const [addresses, orders] = await Promise.all([
     db.many<AddressRow>(sql`SELECT * FROM addresses WHERE userId = ${userId} ORDER BY createdAt ASC, id ASC`),
     db.many<Pick<OrderRecord, "id" | "orderNumber" | "status" | "paymentStatus" | "total" | "createdAt" | "isTest">>(
       sql`SELECT id, orderNumber, status, paymentStatus, total, createdAt, isTest FROM orders WHERE userId = ${userId} ORDER BY createdAt DESC, id DESC LIMIT 20`,
@@ -274,7 +279,7 @@ r.get("/customers/:id", { summary: "Customer detail with order summary", auth: "
   const { passwordHash, tokenVersion, ...safe } = user;
   void passwordHash;
   void tokenVersion;
-  return ok(res, { ...safe, role: role!.name, addresses, orders: orders.map((o) => ({ ...o, total: toAmount(o.total) })) });
+  return ok(res, { ...safe, addresses, orders: orders.map((o) => ({ ...o, total: toAmount(o.total) })) });
 });
 
 r.patch("/customers/:id", { summary: "Edit name / phone, activate / deactivate or change role", auth: "admin", permission: "customers:write", body: customerPatchSchema }, async (req, res) => {
@@ -285,6 +290,7 @@ r.patch("/customers/:id", { summary: "Edit name / phone, activate / deactivate o
   const role = input.role ? await db.one<RoleRow>(sql`SELECT * FROM roles WHERE name = ${input.role}`) : null;
   if (input.role && !role) throw notFound("Role");
   await transaction(async (tx) => {
+    await lockCustomer(tx, userId);
     found(await update(tx, "users", { name: input.name, phone: input.phone }, sql`id = ${userId}`), "Customer");
     if (!changesAccess) return;
     // Access changes sign the person out everywhere (tokenVersion bump).
@@ -300,8 +306,8 @@ r.patch("/customers/:id", { summary: "Edit name / phone, activate / deactivate o
 });
 
 // Customer address book (admin)
-async function customerAddress(customerId: string, addressId: string) {
-  const a = await db.one<AddressRow>(sql`SELECT * FROM addresses WHERE id = ${addressId} AND userId = ${customerId}`);
+async function customerAddress(customerId: string, addressId: string, ex: Db = db) {
+  const a = await ex.one<AddressRow>(sql`SELECT * FROM addresses WHERE id = ${addressId} AND userId = ${customerId}`);
   if (!a) throw notFound("Address");
   return a;
 }
@@ -309,8 +315,8 @@ async function customerAddress(customerId: string, addressId: string) {
 r.post("/customers/:id/addresses", { summary: "Add an address to a customer's address book", auth: "admin", permission: "customers:write", body: customerAddressSchema, successStatus: 201 }, async (req, res) => {
   const userId = id.parse(req.params.id);
   const input = customerAddressSchema.parse(req.body);
-  if (!(await db.one(sql`SELECT id FROM users WHERE id = ${userId}`))) throw notFound("Customer");
   const addressId = await transaction(async (tx) => {
+    await lockCustomer(tx, userId);
     const { n } = (await tx.one<{ n: number }>(sql`SELECT COUNT(*) AS n FROM addresses WHERE userId = ${userId}`))!;
     const isDefault = input.isDefault || n === 0;
     if (isDefault) await update(tx, "addresses", { isDefault: false }, sql`userId = ${userId}`);
@@ -324,8 +330,9 @@ r.patch("/customers/:id/addresses/:addressId", { summary: "Edit a customer's add
   const userId = id.parse(req.params.id);
   const addressId = id.parse(req.params.addressId);
   const input = customerAddressSchema.partial().parse(req.body);
-  await customerAddress(userId, addressId);
   await transaction(async (tx) => {
+    await lockCustomer(tx, userId);
+    await customerAddress(userId, addressId, tx);
     if (input.isDefault) await update(tx, "addresses", { isDefault: false }, sql`userId = ${userId}`);
     await update(tx, "addresses", input, sql`id = ${addressId}`);
   });
@@ -336,8 +343,9 @@ r.patch("/customers/:id/addresses/:addressId", { summary: "Edit a customer's add
 r.delete("/customers/:id/addresses/:addressId", { summary: "Remove a customer's address", auth: "admin", permission: "customers:write" }, async (req, res) => {
   const userId = id.parse(req.params.id);
   const addressId = id.parse(req.params.addressId);
-  const existing = await customerAddress(userId, addressId);
   await transaction(async (tx) => {
+    await lockCustomer(tx, userId);
+    const existing = await customerAddress(userId, addressId, tx);
     await tx.run(sql`DELETE FROM addresses WHERE id = ${addressId}`);
     if (existing.isDefault) {
       const next = await tx.one<{ id: string }>(sql`SELECT id FROM addresses WHERE userId = ${userId} ORDER BY createdAt DESC, id DESC LIMIT 1`);

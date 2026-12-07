@@ -2,7 +2,7 @@
 
 import { Pencil, Plus, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAdmin } from "@/components/AdminShell";
 import { BackLink, PageTitle, StatCard, StatGrid } from "@/components/Pager";
@@ -69,6 +69,7 @@ const ADDRESS_FIELDS: FieldDef[] = [
 export default function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>();
   const me = useAdmin();
+  const router = useRouter();
   const { data: c, error, reload } = useApiResource<CustomerDetail>(`/admin/customers/${id}`);
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
@@ -291,7 +292,16 @@ export default function CustomerDetailPage() {
               className="input mb-3"
               value={c.role}
               disabled={busy || isMe}
-              onChange={(e) => act(() => api(`/admin/customers/${c.id}`, { method: "PATCH", body: { role: e.target.value } }), "Role updated.")}
+              onChange={async (e) => {
+                setBusy(true);
+                try {
+                  await api(`/admin/customers/${c.id}`, { method: "PATCH", body: { role: e.target.value } });
+                  router.replace("/customers");
+                } catch (error) {
+                  setNotice({ kind: "error", text: errorMessage(error) });
+                  setBusy(false);
+                }
+              }}
             >
               <option value="CUSTOMER">Customer</option>
               <option value="STAFF">Staff (store operations)</option>

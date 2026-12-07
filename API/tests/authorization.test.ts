@@ -43,6 +43,16 @@ describe("authorization", () => {
     expect(denied.body.message).toContain("settings:write");
   });
 
+  it("excludes admin accounts from customer search, totals and detail", async () => {
+    const c = await adminClient();
+    const admin = await findRow<{ id: string }>("users", sql`email = 'admin@azmaro.test'`);
+    const res = await c.get("/api/v1/admin/customers?q=admin@azmaro.test");
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([]);
+    expect(res.body.meta.pagination.total).toBe(0);
+    expect((await c.get(`/api/v1/admin/customers/${admin.id}`)).status).toBe(404);
+  });
+
   it("never exposes password hashes or tokens via admin customer endpoints", async () => {
     const { user } = await registerCustomer();
     const c = await adminClient();

@@ -103,7 +103,7 @@ function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate: () =>
 
   const row = "flex w-full items-center gap-2.5 rounded px-2.5 py-1.5 font-medium transition-colors";
   return (
-    <nav aria-label="Admin" className="flex-1 overflow-y-auto px-2 py-2">
+    <nav aria-label="Admin" className="flex-1 overflow-y-auto px-2 py-2 [&_a]:cursor-pointer [&_button]:cursor-pointer">
       <ul className="space-y-0.5">
         {NAV.map((g) => {
           const Icon = g.icon;

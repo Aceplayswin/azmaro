@@ -20,11 +20,8 @@ export default async function CheckoutPage() {
   const online = (p.onlineAvailable ?? false) ? (p.onlineMethods ?? ["UPI", "CARD", "NETBANKING"]).map((m) => m.toLowerCase() as PaymentMethod) : [];
   const availableMethods: PaymentMethod[] = [...online, ...((p.codEnabled ?? true) ? (["cod"] as const) : [])];
   return (
-    <div className="az-container pt-8 sm:pt-12">
-      <header className="mb-8">
-        <h1 className="az-h1">Secure checkout</h1>
-      </header>
-      <CheckoutView products={products} testMode={testMode} availableMethods={availableMethods} />
+    <div className="az-container max-w-6xl py-6 sm:py-10 lg:py-12">
+      <CheckoutView products={products} testMode={testMode} availableMethods={availableMethods} codLimit={p.codMaxOrderInr ?? null} />
     </div>
   );
 }

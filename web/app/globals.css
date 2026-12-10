@@ -281,6 +281,30 @@
     color: var(--az-gold);
   }
 
+  .az-checkout .az-field-label {
+    margin-bottom: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--az-text);
+  }
+  .az-checkout .az-input {
+    font-size: 1rem;
+    border-color: var(--az-border);
+  }
+  .az-checkout .az-input:focus {
+    border-color: var(--az-gold);
+  }
+  .az-checkout .az-input[aria-invalid="true"] {
+    border-color: var(--az-danger);
+  }
+  .az-checkout .az-btn {
+    font-size: 0.9375rem;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
   /* Surfaces */
   .az-panel {
     background: var(--az-card);

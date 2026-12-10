@@ -76,9 +76,9 @@ export function AuthView({ mode }: { mode: AuthMode }) {
 
   return (
     <div className="mx-auto w-full max-w-md">
-      <h1 className="az-h1 text-center">{TITLES[mode]}</h1>
+      <h1 className="az-h1 text-center">{forCheckout && mode === "sign-in" ? "Sign in to checkout" : TITLES[mode]}</h1>
       {forCheckout && mode !== "reset" && (
-        <Notice className="mt-6">Please sign in or create an account to check out. Your bag is saved.</Notice>
+        <p className="mt-3 text-center text-sm text-ink-2">Your items are saved in your bag.</p>
       )}
 
       <form onSubmit={submit} noValidate className="az-panel mt-8 space-y-5 p-6 sm:p-8">

@@ -144,9 +144,9 @@ async function resolveLegacyLines(lines: z.infer<typeof legacyLines>) {
 }
 
 legacyRouter.post("/shipping/serviceability", rateLimiters.lookups(), h(async (req, res) => {
-  const body = z.object({ pin: pinSchema, subtotal: z.number().nonnegative().optional() }).parse(req.body);
+  const body = z.object({ pin: pinSchema, subtotal: z.number().nonnegative().optional(), cod: z.boolean().default(false) }).parse(req.body);
   const { defaultWeightGrams } = await getSetting("shipping");
-  const result = await getShippingProvider().checkServiceability(body.pin, { cod: false, weightGrams: defaultWeightGrams });
+  const result = await getShippingProvider().checkServiceability(body.pin, { cod: body.cod, weightGrams: defaultWeightGrams });
   const fee = await deliveryFeeFor(money(body.subtotal ?? 0));
   res.json({
     status: result.status.toLowerCase(),

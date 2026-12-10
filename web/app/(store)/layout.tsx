@@ -2,6 +2,7 @@ import { CartSync } from "@/components/cart/CartSync";
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
+import { StoreFrame } from "@/components/layout/StoreFrame";
 import { Toaster } from "@/components/ui/Toaster";
 
 /**
@@ -19,12 +20,9 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
       >
         Skip to content
       </a>
-      <AnnouncementBar />
-      <Header />
-      <main id="main" className="min-h-[60vh]">
+      <StoreFrame navigation={<><AnnouncementBar /><Header /></>} footer={<Footer />}>
         {children}
-      </main>
-      <Footer />
+      </StoreFrame>
       <Toaster />
       <CartSync />
     </>

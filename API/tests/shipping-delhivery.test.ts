@@ -135,6 +135,16 @@ describe("Delhivery serviceability", () => {
     expect(await check()).toMatchObject({ status: "UNSERVICEABLE" });
   });
 
+  it("includes cash-only PINs when checkout asks about cash on delivery", async () => {
+    delhivery.pin = (pin) => json({ delivery_codes: [{ postal_code: { pin: Number(pin), pre_paid: "N", cod: "Y" } }] });
+    const shopper = await client();
+    const path = "/api/shipping/serviceability";
+    const prepaid = await shopper.post(path, { pin: "560001" });
+    expect(prepaid.body.status).toBe("unserviceable");
+    const cash = await shopper.post(path, { pin: "560001", cod: true });
+    expect(cash.body).toMatchObject({ status: "serviceable", codAvailable: true });
+  });
+
   it("blocks COD checkout where Delhivery does not collect cash", async () => {
     delhivery.pin = (pin) => json({ delivery_codes: [{ postal_code: { pin: Number(pin), pre_paid: "Y", cod: "N" } }] });
     const { res } = await checkout();

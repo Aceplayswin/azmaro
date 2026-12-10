@@ -15,9 +15,16 @@ import { useWishlist } from "@/lib/wishlist";
 
 type Tab = "overview" | "orders" | "addresses" | "profile";
 
-/** Distinct delivery addresses from the customer's orders (newest first). */
-export function addressesFromOrders(orders: Order[]): OrderAddress[] {
-  return [...new Map(orders.map((o) => [`${o.address.addressLine}|${o.address.pin}`.toLowerCase(), o.address])).values()];
+export type DeliveryDetails = Required<OrderAddress> & { phone: string };
+
+/** Keep the recipient and phone from the latest order to each address. */
+export function addressesFromOrders(orders: Order[]): DeliveryDetails[] {
+  const addresses = new Map<string, DeliveryDetails>();
+  for (const { address, phone } of orders) {
+    const key = `${address.addressLine}|${address.pin}`.toLowerCase();
+    if (!addresses.has(key)) addresses.set(key, { ...address, landmark: address.landmark ?? "", phone });
+  }
+  return [...addresses.values()];
 }
 
 export function AccountView() {

@@ -1,481 +1,379 @@
 "use client";
 
-import { apiFetch } from "@/lib/api/client";
-import Image from "next/image";
+import { ArrowRight, LockKeyhole, Plus, Truck } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Banknote, Building2, CreditCard, Lock, Minus, Plus, Smartphone } from "lucide-react";
-import { MAX_QTY } from "@/lib/cart";
-import { useEffect, useRef, useState } from "react";
-import { addressesFromOrders } from "@/components/account/AccountView";
-import { OrderSummaryRows } from "@/components/cart/OrderSummary";
-import { mrpSavings } from "@/lib/cart/pricing";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { addressesFromOrders, type DeliveryDetails } from "@/components/account/AccountView";
 import { useOrderQuote } from "@/components/cart/useOrderQuote";
 import { Field, SelectField } from "@/components/forms/Field";
-import { ProductArtwork } from "@/components/ui/Artwork";
-import { ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState, LoadingState, Notice } from "@/components/ui/States";
+import { apiFetch } from "@/lib/api/client";
 import type { ProductSummary } from "@/lib/catalogue/summary";
-import type { Order, OrderAddress, PaymentMethod } from "@/types/api";
 import { confirmationHref, loadRazorpay, needsPayment, rememberOrder } from "@/lib/payments/razorpay";
 import { loginHref, signOut, useSession } from "@/lib/session";
 import { useHydrated } from "@/lib/store/persistent-store";
 import { cn, formatPrice } from "@/lib/utils";
-import {
-  INDIAN_STATES,
-  validateEmail,
-  validatePhone,
-  validatePin,
-  validateRequired,
-} from "@/lib/validation";
+import { INDIAN_STATES, validateEmail, validatePhone, validatePin, validateRequired } from "@/lib/validation";
+import type { Order, PaymentMethod, ServiceabilityResult, SessionUser } from "@/types/api";
+import { CheckoutSummary } from "./CheckoutSummary";
 
-const PAYMENT_METHODS: Array<{ id: PaymentMethod; label: string; icon: typeof Smartphone; note: string }> = [
-  { id: "upi", label: "UPI", icon: Smartphone, note: "Pay with any UPI app in Razorpay's secure window." },
-  { id: "card", label: "Cards", icon: CreditCard, note: "Credit and debit cards, entered only in Razorpay's secure window." },
-  { id: "netbanking", label: "Net banking", icon: Building2, note: "Choose your bank in Razorpay's secure window." },
-  { id: "cod", label: "Cash on delivery", icon: Banknote, note: "Pay in cash when your order arrives, subject to eligibility." },
-];
-
-type FormState = {
-  email: string;
-  phone: string;
-  fullName: string;
-  pin: string;
-  addressLine: string;
-  landmark: string;
-  city: string;
-  state: string;
+const PAYMENT_LABELS: Record<PaymentMethod, string> = {
+  upi: "UPI",
+  card: "Credit or debit card",
+  netbanking: "Net banking",
+  cod: "Cash on delivery",
 };
 
-type Errors = Partial<Record<keyof FormState, string | null>>;
-
-export function CheckoutView({
-  products,
-  testMode,
-  availableMethods,
-}: {
+interface CheckoutProps {
   products: ProductSummary[];
   testMode: boolean;
   availableMethods: PaymentMethod[];
-}) {
-  const methods = PAYMENT_METHODS.filter((m) => availableMethods.includes(m.id));
+  codLimit: number | null;
+}
+
+type Errors = Partial<Record<keyof DeliveryDetails | "email", string | null>>;
+
+function newAddress(fullName: string, pin: string): DeliveryDetails {
+  return { fullName, pin, phone: "", addressLine: "", landmark: "", city: "", state: "" };
+}
+
+export function CheckoutView(props: CheckoutProps) {
   const hydrated = useHydrated();
-  const router = useRouter();
   const user = useSession();
-  const quote = useOrderQuote(products);
-  const [saved, setSaved] = useState<Array<{ address: OrderAddress; phone: string }>>([]);
-  const [touched, setTouched] = useState(false);
-  const [rawForm, setForm] = useState<FormState>({
-    email: "",
-    phone: "",
-    fullName: "",
-    pin: "",
-    addressLine: "",
-    landmark: "",
-    city: "",
-    state: "",
-  });
-  const [errors, setErrors] = useState<Errors>({});
-  const [payment, setPayment] = useState<PaymentMethod>(methods[0]?.id ?? "cod");
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const formRef = useRef<HTMLFormElement>(null);
-  const [placed, setPlaced] = useState(false);
+  const router = useRouter();
 
-  const [pinTouched, setPinTouched] = useState(false);
-
-  // Checkout needs an account: signed-out shoppers sign in first and come back here.
   useEffect(() => {
     if (user === null) router.replace(loginHref("/checkout"));
   }, [user, router]);
 
-  // Fetch Razorpay's script early so its window opens without a wait.
-  const payOnline = payment !== "cod" && !testMode;
-  useEffect(() => {
-    if (payOnline) loadRazorpay().catch(() => undefined);
-  }, [payOnline]);
+  if (!hydrated || !user) return <LoadingState label="Preparing checkout" />;
+  return <CheckoutForm key={user.email} user={user} {...props} />;
+}
 
-  // Addresses used on earlier orders; the most recent one is filled in automatically.
+function CheckoutForm({ user, products, testMode, availableMethods, codLimit }: CheckoutProps & { user: SessionUser }) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [reviewReady, setReviewReady] = useState(false);
+  const [payment, setPayment] = useState<PaymentMethod>(availableMethods[0] ?? "cod");
+  const [saved, setSaved] = useState<DeliveryDetails[]>([]);
+  const [draft, setDraft] = useState<DeliveryDetails | null>(null);
+  const [landmarkOpen, setLandmarkOpen] = useState(false);
+  const [errors, setErrors] = useState<Errors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [placed, setPlaced] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const paymentStep = params.get("step") === "payment";
+  const isDelivery = !paymentStep || !reviewReady;
+  const previousStep = useRef(isDelivery);
+  // Before a method is chosen, include PINs served only by cash on delivery.
+  const checkCod = isDelivery ? availableMethods.includes("cod") : payment === "cod";
+  const quote = useOrderQuote(products, draft?.pin ?? saved[0]?.pin, checkCod);
+  const details = draft ?? saved[0] ?? newAddress(user.name, quote.prefs.pin ?? "");
+  const items = quote.purchasable;
+  const payOnline = payment !== "cod" && !testMode;
+
   useEffect(() => {
-    if (!user) return;
+    let cancelled = false;
     apiFetch("/api/orders", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d: { orders?: Order[] }) => {
-        const orders = d.orders ?? [];
-        const list = addressesFromOrders(orders).map((address) => ({
-          address,
-          phone: orders.find((o) => o.address.addressLine === address.addressLine && o.address.pin === address.pin)?.phone ?? "",
-        }));
-        setSaved(list);
-        if (list[0]) setForm((f) => (f.addressLine ? f : fromSaved(list[0]!)));
+      .then((r) => r.ok ? r.json() : null)
+      .then((data: { orders?: Order[] } | null) => {
+        if (!cancelled && data?.orders) setSaved(addressesFromOrders(data.orders));
       })
       .catch(() => undefined);
-  }, [user]);
+    return () => { cancelled = true; };
+  }, []);
 
-  const fromSaved = (s: { address: OrderAddress; phone: string }): FormState => ({
-    email: "",
-    phone: s.phone,
-    fullName: s.address.fullName,
-    pin: s.address.pin,
-    addressLine: s.address.addressLine,
-    landmark: s.address.landmark ?? "",
-    city: s.address.city,
-    state: s.address.state,
-  });
+  useEffect(() => {
+    if (!isDelivery && payOnline) loadRazorpay().catch(() => undefined);
+  }, [isDelivery, payOnline]);
 
-  const applySaved = (s: { address: OrderAddress; phone: string }) => {
-    setForm(fromSaved(s));
-    setPinTouched(true);
-    setTouched(true);
-    setErrors({});
-    quote.prefs.setPin(s.address.pin);
-  };
+  // Delivery details stay in memory. A reload or direct link starts with the form.
+  useEffect(() => {
+    if (paymentStep && !reviewReady) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("step");
+      window.history.replaceState(null, "", url);
+    }
+    if (previousStep.current !== isDelivery) {
+      previousStep.current = isDelivery;
+      headingRef.current?.focus({ preventScroll: true });
+      headingRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [paymentStep, reviewReady, isDelivery]);
 
-  // Email comes from the account; name defaults to the account name; the bag's PIN carries over until edited.
-  const form: FormState = {
-    ...rawForm,
-    email: user?.email ?? "",
-    fullName: rawForm.fullName || (touched ? "" : (user?.name ?? "")),
-    pin: pinTouched ? rawForm.pin : rawForm.pin || quote.prefs.pin || "",
-  };
-
-  const set = (key: keyof FormState) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const value = key === "pin" ? e.target.value.replace(/\D/g, "").slice(0, 6) : e.target.value;
-    if (key === "pin") setPinTouched(true);
-    if (key === "fullName") setTouched(true);
-    setForm((f) => ({ ...f, [key]: value }));
-    if (errors[key]) setErrors((er) => ({ ...er, [key]: null }));
-    if (key === "pin" && !validatePin(value)) quote.prefs.setPin(value);
-  };
-
-  const validate = (): Errors => ({
-    email: validateEmail(form.email),
-    phone: validatePhone(form.phone),
-    fullName: validateRequired(form.fullName, "full name"),
-    pin: validatePin(form.pin),
-    addressLine: validateRequired(form.addressLine, "address", 5),
-    city: validateRequired(form.city, "city"),
-    state: form.state ? null : "Please choose your state.",
-  });
-
-  const contactDone = !validateEmail(form.email) && !validatePhone(form.phone);
-  const deliveryDone =
-    contactDone &&
-    !validateRequired(form.fullName, "n") &&
-    !validatePin(form.pin) &&
-    !validateRequired(form.addressLine, "a", 5) &&
-    !validateRequired(form.city, "c") &&
-    Boolean(form.state);
-
-  if (!hydrated || !user) return <LoadingState label="Preparing checkout" />;
-
-  const buyable = quote.lines.filter((l) => l.available);
-  if (!buyable.length && !placed) {
+  if (placed) return <LoadingState label="Opening your order" />;
+  if (!items.length) {
+    const empty = !quote.count;
     return (
-      <EmptyState title="Nothing to check out yet" description="Your bag is empty, or its items can't be ordered just yet.">
-        <ButtonLink href="/shop">Shop all fragrances</ButtonLink>
-        <ButtonLink href="/bag" variant="secondary">
-          View bag
-        </ButtonLink>
+      <EmptyState title={empty ? "Your bag is empty" : "Your items are unavailable"} description={empty ? "Add a fragrance to your bag to check out." : "Review your bag to choose an available fragrance."}>
+        <ButtonLink href={empty ? "/shop" : "/bag"}>{empty ? "Shop fragrances" : "Review bag"}</ButtonLink>
+      </EmptyState>
+    );
+  }
+  if (!availableMethods.length) {
+    return (
+      <EmptyState title="Checkout is temporarily unavailable" description="Contact us for help placing your order.">
+        <ButtonLink href="/contact">Contact us</ButtonLink>
       </EmptyState>
     );
   }
 
-  const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const update = (key: keyof DeliveryDetails) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const value = key === "pin" ? event.target.value.replace(/\D/g, "").slice(0, 6) : event.target.value;
+    setDraft({ ...details, [key]: value });
+    setReviewReady(false);
+    if (key === "landmark") setLandmarkOpen(true);
+    if (errors[key]) setErrors((previous) => ({ ...previous, [key]: null }));
+    if (key === "pin" && !validatePin(value)) quote.prefs.setPin(value);
+  };
+
+  const focusField = (name: string) => formRef.current?.querySelector<HTMLElement>(`[name="${name}"]`)?.focus();
+  const deliveryUnavailable = quote.delivery?.status === "unserviceable";
+  let codReason: string | null = null;
+  if (codLimit !== null && quote.totals.total > codLimit) codReason = `Available for orders up to ${formatPrice(codLimit)}.`;
+  else if (quote.delivery?.status === "serviceable" && quote.delivery.codAvailable === false) codReason = "Unavailable for this PIN code.";
+  const couponInvalid = quote.discount?.valid === false;
+  const checkingTotal = quote.checkingDelivery || Boolean(quote.prefs.discountCode && !quote.discount);
+  const canPlaceOrder = availableMethods.includes(payment) && !checkingTotal && !deliveryUnavailable && !couponInvalid && !(payment === "cod" && codReason);
+  let orderLabel = "Place order";
+  if (pending) orderLabel = "Placing order…";
+  else if (checkingTotal) orderLabel = "Checking total…";
+  else if (testMode) orderLabel = "Place test order";
+  else if (payOnline) orderLabel = quote.totals.delivery === null ? "Continue to Razorpay" : `Pay ${formatPrice(quote.totals.total)}`;
+  else if (quote.totals.delivery !== null) orderLabel = `Place order · ${formatPrice(quote.totals.total)}`;
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (pending) return;
     setSubmitError(null);
-    const errs = validate();
-    setErrors(errs);
-    const firstInvalid = (Object.keys(errs) as Array<keyof FormState>).find((k) => errs[k]);
-    if (firstInvalid) {
-      formRef.current?.querySelector<HTMLElement>(`[name="${firstInvalid}"]`)?.focus();
+    if (isDelivery) {
+      const nextErrors: Errors = {
+        email: validateEmail(user.email),
+        fullName: validateRequired(details.fullName, "full name"),
+        phone: validatePhone(details.phone),
+        addressLine: validateRequired(details.addressLine, "address", 5),
+        city: validateRequired(details.city, "city"),
+        pin: validatePin(details.pin) ?? (deliveryUnavailable ? "Enter a different PIN code for delivery." : null),
+        state: details.state ? null : "Please choose your state.",
+      };
+      setErrors(nextErrors);
+      const firstInvalid = Object.keys(nextErrors).find((name) => nextErrors[name as keyof Errors]);
+      if (firstInvalid) {
+        focusField(firstInvalid);
+        return;
+      }
+      setDraft(details);
+      quote.prefs.setPin(details.pin);
+      setReviewReady(true);
+      const url = new URL(window.location.href);
+      url.searchParams.set("step", "payment");
+      window.history.pushState(null, "", url);
       return;
     }
+    if (!canPlaceOrder) return;
+
     setPending(true);
     try {
+      const { phone, ...address } = details;
       const res = await apiFetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: form.email,
-          phone: form.phone,
-          paymentMethod: payment,
+          email: user.email, phone, address, paymentMethod: payment,
           discountCode: quote.prefs.discountCode,
-          address: {
-            fullName: form.fullName,
-            pin: form.pin,
-            addressLine: form.addressLine,
-            landmark: form.landmark,
-            city: form.city,
-            state: form.state,
-          },
-          lines: buyable.map(({ slug, sizeMl, qty }) => ({ slug, sizeMl, qty })),
+          lines: items.map(({ slug, sizeMl, qty }) => ({ slug, sizeMl, qty })),
         }),
       });
       const data = (await res.json()) as { ok: boolean; order?: Order; message?: string };
       if (!res.ok || !data.ok || !data.order) {
-        setSubmitError(data.message ?? "We couldn't place your order. Please try again.");
+        setSubmitError(data.message ?? "We couldn’t place your order. Please try again.");
         return;
       }
-      // Only after the backend confirms the order do we show confirmation – for online
-      // payment, that page opens Razorpay for the saved order.
       setPlaced(true);
-      rememberOrder(data.order, { pay: needsPayment(data.order) });
+      let destination = confirmationHref(data.order.orderNumber);
+      try {
+        rememberOrder(data.order, { pay: needsPayment(data.order) });
+      } catch {
+        // The order is saved even if this browser blocks session storage.
+        destination = "/account";
+      }
       quote.clear();
       quote.prefs.setDiscountCode(null);
-      router.push(confirmationHref(data.order.orderNumber));
+      router.push(destination);
     } catch {
-      setSubmitError("We couldn't reach the server. Please check your connection and try again.");
+      setSubmitError("We couldn’t reach the server. Check your connection and try again.");
     } finally {
       setPending(false);
     }
   };
 
-  const steps = [
-    { n: "01", label: "Contact", done: contactDone },
-    { n: "02", label: "Delivery", done: deliveryDone },
-    { n: "03", label: "Payment", done: false },
-  ];
-  const activeStep = !contactDone ? 0 : !deliveryDone ? 1 : 2;
-  const d = quote.delivery;
+  const savedIndex = saved.indexOf(details);
+  const feedback = !validatePin(details.pin) ? (
+    <DeliveryFeedback delivery={quote.delivery} checking={quote.checkingDelivery} testMode={testMode} />
+  ) : null;
 
   return (
     <>
-      <ol className="mb-10 grid max-w-xl grid-cols-3 gap-3" aria-label="Checkout steps">
-        {steps.map((s, i) => (
-          <li key={s.n} className="flex flex-col items-start gap-2 min-[400px]:flex-row min-[400px]:items-center min-[400px]:gap-3" aria-current={i === activeStep ? "step" : undefined}>
-            <span
-              className={cn(
-                "grid size-9 shrink-0 place-items-center border text-[0.65rem] font-bold",
-                i === activeStep ? "border-gold bg-gold/10 text-gold-light" : s.done ? "border-gold/60 text-gold" : "border-line-soft text-muted",
-              )}
-            >
-              {s.n}
-            </span>
-            <span className={cn("text-[0.62rem] font-bold tracking-[0.2em] uppercase", i === activeStep ? "text-ink" : "text-muted")}>
-              {s.label}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <header className="mb-5 sm:mb-8">
+        <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-ink-2 sm:text-sm">
+          <LockKeyhole className="size-3.5 text-gold" aria-hidden /> Secure checkout
+          <span aria-hidden className="mx-1 h-3 border-l border-line" />
+          Step {isDelivery ? "1" : "2"} of 2
+        </p>
+        <h1 ref={headingRef} tabIndex={-1} className="az-h1 outline-none">{isDelivery ? "Delivery details" : "Review and pay"}</h1>
+      </header>
 
-      {testMode && (
-        <Notice tone="demo" title="Test mode" className="mb-8">
-          Payment and courier integrations are not connected yet. Orders placed here are test orders: no payment is collected and
-          nothing is shipped.
-        </Notice>
-      )}
+      {testMode && <Notice tone="demo" className="mb-5">Test checkout. Payments and deliveries are simulated.</Notice>}
 
-      <form ref={formRef} onSubmit={onSubmit} noValidate className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-14">
-        <div className="space-y-10">
-          <fieldset>
-            <legend className="mb-5 font-serif text-2xl">Contact</legend>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div>
-                <p className="az-field-label">Signed in as</p>
-                <div className="az-panel flex min-h-12 items-center justify-between gap-3 px-4 text-sm">
-                  <span className="truncate text-ink">{user.email}</span>
-                  <button
-                    type="button"
-                    className="shrink-0 text-xs text-ink-2 underline-offset-4 hover:text-gold-light hover:underline"
-                    onClick={async () => {
-                      await signOut();
-                      router.replace(loginHref("/checkout"));
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.68fr)] lg:gap-14">
+        <CheckoutSummary quote={quote} pending={pending} />
+        <form ref={formRef} onSubmit={submit} noValidate aria-label={isDelivery ? "Delivery details" : "Review and pay"} className="min-w-0 lg:col-start-1 lg:row-start-1">
+          {isDelivery ? (
+            <>
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 border-b border-line-soft pb-4">
+                <div className="min-w-0">
+                  <p className="text-xs text-ink-2">Order email</p>
+                  <p className="text-sm font-medium wrap-anywhere">{user.email}</p>
+                  {errors.email && <p className="text-xs text-danger">{errors.email}</p>}
+                </div>
+                <button type="button" name="email" onClick={() => void signOut()} className="min-h-11 text-sm text-gold-light underline-offset-4 hover:underline">
+                  Switch account
+                </button>
+              </div>
+
+              {saved.length > 0 && (
+                <div className="mb-5">
+                  <label className="az-field-label" htmlFor="saved-address">Saved address</label>
+                  <select
+                    id="saved-address"
+                    className="az-input"
+                    value={savedIndex === -1 ? "current" : savedIndex}
+                    onChange={(event) => {
+                      const selected = saved[Number(event.target.value)] ?? newAddress(user.name, "");
+                      setDraft(selected);
+                      setReviewReady(false);
+                      setLandmarkOpen(false);
+                      setErrors({});
                     }}
                   >
-                    Not you?
-                  </button>
+                    {saved.map((address, index) => (
+                      <option key={`${address.addressLine}-${address.pin}`} value={index}>{address.addressLine}, {address.city} {address.pin}</option>
+                    ))}
+                    {savedIndex === -1 && <option value="current" hidden>{details.addressLine ? "Edited address" : "New address"}</option>}
+                    <option value="new">Enter a new address</option>
+                  </select>
                 </div>
-                {errors.email && <p className="mt-1 text-xs text-danger">{errors.email}</p>}
-              </div>
-              <Field label="Phone number" name="phone" type="tel" inputMode="tel" autoComplete="tel-national" prefix="+91" placeholder="10-digit mobile" value={form.phone} onChange={set("phone")} error={errors.phone} required />
-            </div>
-          </fieldset>
+              )}
 
-          <fieldset>
-            <legend className="mb-5 font-serif text-2xl">Delivery address</legend>
-            {saved.length > 0 && (
-              <div className="mb-6">
-                <p className="az-field-label">Saved addresses</p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {saved.map((s) => {
-                    const active = form.addressLine === s.address.addressLine && form.pin === s.address.pin;
+              <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
+                <Field label="Full name" name="fullName" autoComplete="name" maxLength={120} value={details.fullName} onChange={update("fullName")} error={errors.fullName} required />
+                <Field label="Mobile number" name="phone" type="tel" inputMode="tel" autoComplete="tel-national" prefix="+91" placeholder="10-digit number" value={details.phone} onChange={update("phone")} error={errors.phone} required />
+                <Field label="Street address" name="addressLine" autoComplete="address-line1" maxLength={255} placeholder="Flat or house number, street and locality" value={details.addressLine} onChange={update("addressLine")} error={errors.addressLine} wrapperClassName="sm:col-span-2" required />
+                {landmarkOpen || details.landmark ? (
+                  <Field label="Landmark (optional)" name="landmark" maxLength={120} value={details.landmark} onChange={update("landmark")} wrapperClassName="sm:col-span-2" />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => { setLandmarkOpen(true); requestAnimationFrame(() => focusField("landmark")); }}
+                    className="-my-2 inline-flex min-h-11 items-center gap-1.5 justify-self-start text-sm text-gold-light hover:underline sm:col-span-2"
+                  >
+                    <Plus className="size-4" aria-hidden /> Add a landmark (optional)
+                  </button>
+                )}
+                <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:col-span-2 md:grid-cols-[1fr_0.8fr_1.4fr]">
+                  <Field label="City" name="city" autoComplete="address-level2" maxLength={80} value={details.city} onChange={update("city")} error={errors.city} required />
+                  <Field label="PIN code" name="pin" inputMode="numeric" autoComplete="postal-code" maxLength={6} value={details.pin} onChange={update("pin")} error={errors.pin} required />
+                  <div className="col-span-2 min-w-0 md:col-span-1">
+                    <SelectField label="State or union territory" name="state" autoComplete="address-level1" value={details.state} onChange={update("state")} error={errors.state} options={INDIAN_STATES} placeholder="Select state" required />
+                  </div>
+                </div>
+                {feedback && <div className="sm:col-span-2">{feedback}</div>}
+              </div>
+
+              <Button type="submit" block className="mt-5 sm:mt-7">
+                Continue to payment <ArrowRight className="size-4" aria-hidden />
+              </Button>
+            </>
+          ) : (
+            <>
+              <section aria-labelledby="delivery-review" className="mb-6 border-b border-line-soft pb-5">
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <h2 id="delivery-review" className="font-serif text-2xl">Deliver to</h2>
+                  <button type="button" disabled={pending} onClick={() => window.history.back()} className="min-h-11 text-sm text-gold-light underline underline-offset-4">Edit details</button>
+                </div>
+                <address className="text-sm leading-relaxed text-ink-2 not-italic wrap-anywhere">
+                  <span className="font-semibold text-ink">{details.fullName}</span><br />
+                  {details.addressLine}{details.landmark && `, ${details.landmark}`}<br />
+                  {details.city}, {details.state} {details.pin}<br />
+                  {details.phone} · {user.email}
+                </address>
+                <div className="mt-3">{feedback}</div>
+              </section>
+
+              <fieldset disabled={pending}>
+                <legend className="mb-3 font-serif text-2xl">Payment method</legend>
+                <div className="overflow-hidden rounded-md border border-line">
+                  {availableMethods.map((method) => {
+                    const reason = method === "cod" ? codReason : null;
+                    const selected = payment === method && !reason;
                     return (
-                      <button
-                        type="button"
-                        key={`${s.address.addressLine}-${s.address.pin}`}
-                        onClick={() => applySaved(s)}
-                        aria-pressed={active}
-                        className={cn(
-                          "border p-4 text-left text-xs leading-relaxed text-ink-2 transition-colors",
-                          active ? "border-gold bg-gold/[0.06]" : "border-line-soft hover:border-line",
-                        )}
-                      >
-                        <span className="block text-sm text-ink">{s.address.fullName}</span>
-                        {s.address.addressLine}
-                        <br />
-                        {s.address.city}, {s.address.state} {s.address.pin}
-                      </button>
+                      <label key={method} className={cn(
+                        "flex min-h-12 items-center gap-3 border-b border-line-soft px-4 py-3 text-sm last:border-0 focus-within:ring-1 focus-within:ring-gold focus-within:ring-inset",
+                        reason ? "cursor-not-allowed text-ink-2" : "cursor-pointer hover:bg-card",
+                        selected && "bg-card",
+                      )}>
+                        <input type="radio" name="payment" value={method} checked={selected} disabled={Boolean(reason)} onChange={() => { setPayment(method); setSubmitError(null); }} className="size-4 shrink-0 accent-gold" />
+                        <span><span className={cn(selected && "font-semibold")}>{PAYMENT_LABELS[method]}</span>
+                          {reason && <span className="mt-0.5 block text-xs text-ink-2">{reason}</span>}
+                        </span>
+                      </label>
                     );
                   })}
                 </div>
-                <p className="mt-2 text-xs text-muted">Or edit the fields below to use a different address.</p>
-              </div>
-            )}
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Full name" name="fullName" autoComplete="name" value={form.fullName} onChange={set("fullName")} error={errors.fullName} required />
-              <Field label="PIN code" name="pin" inputMode="numeric" autoComplete="postal-code" maxLength={6} value={form.pin} onChange={set("pin")} error={errors.pin} required />
-              <Field label="Address line" name="addressLine" autoComplete="street-address" placeholder="House / street / locality" value={form.addressLine} onChange={set("addressLine")} error={errors.addressLine} required wrapperClassName="sm:col-span-2" />
-              <Field label="Landmark (optional)" name="landmark" placeholder="Nearby landmark" value={form.landmark} onChange={set("landmark")} wrapperClassName="sm:col-span-2" />
-              <Field label="City" name="city" autoComplete="address-level2" value={form.city} onChange={set("city")} error={errors.city} required />
-              <SelectField label="State" name="state" autoComplete="address-level1" value={form.state} onChange={set("state")} error={errors.state} options={INDIAN_STATES} placeholder="Select state" required />
-            </div>
-
-            <div className="mt-6">
-              <p className="az-field-label">Delivery method</p>
-              <div className="az-panel px-5 py-4 text-[0.8125rem] text-ink-2" aria-live="polite">
-                {!form.pin || validatePin(form.pin) ? (
-                  "Enter your PIN code to check delivery options."
-                ) : d ? (
-                  <>
-                    {d.courier && <span className="text-ink">{d.courier}</span>}
-                    {d.estimate && <span> · {d.estimate}</span>}
-                    {!d.courier && !d.estimate && (
-                      <>
-                        {d.demo && <span className="mr-1 font-bold text-gold">[Test mode]</span>}
-                        {d.message}
-                      </>
-                    )}
-                  </>
-                ) : (
-                  "Checking delivery…"
+                {deliveryUnavailable ? (
+                  <p className="mt-2 text-sm text-danger">
+                    {payment !== "cod" && availableMethods.includes("cod") && !codReason
+                      ? "Try cash on delivery or edit your delivery address."
+                      : "Edit your delivery address to use another PIN code."}
+                  </p>
+                ) : !testMode && (
+                  <p className="mt-2 text-sm text-ink-2">
+                    {payment === "cod" ? (codReason ? "Select an available payment method or update your order." : "Pay in cash when your order arrives.") : "You’ll complete your payment securely with Razorpay."}
+                  </p>
                 )}
-              </div>
-            </div>
-          </fieldset>
+              </fieldset>
 
-          <fieldset>
-            <legend className="mb-5 font-serif text-2xl">Payment method</legend>
-            {methods.length === 0 && (
-              <Notice tone="error" className="mb-4">
-                Online ordering is temporarily unavailable. Please contact us to place your order.
-              </Notice>
-            )}
-            <div
-              role="radiogroup"
-              aria-label="Payment method"
-              className={cn(
-                "grid gap-3",
-                methods.length === 1 ? "max-w-xs grid-cols-1" : "grid-cols-2 md:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4",
+              {couponInvalid && (
+                <Notice tone="error" className="mt-4">
+                  {quote.discount?.message}{" "}
+                  <button type="button" onClick={() => quote.prefs.setDiscountCode(null)} className="text-gold-light underline">Remove code</button>
+                </Notice>
               )}
-            >
-              {methods.map((m) => {
-                const Icon = m.icon;
-                const selected = payment === m.id;
-                return (
-                  <label
-                    key={m.id}
-                    className={cn(
-                      "flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 border px-3 py-4 text-center transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gold",
-                      selected ? "border-gold bg-gold/[0.07] text-gold-light" : "border-line-soft text-ink-2 hover:border-line",
-                    )}
-                  >
-                    <input type="radio" name="payment" value={m.id} checked={selected} onChange={() => setPayment(m.id)} className="sr-only" />
-                    <Icon className="size-5" strokeWidth={1.4} aria-hidden />
-                    <span className="text-[0.62rem] font-bold tracking-[0.18em] uppercase">{m.label}</span>
-                  </label>
-                );
-              })}
-            </div>
-            <p className="mt-3 flex items-start gap-2 text-xs text-muted">
-              <Lock className="mt-0.5 size-3.5 shrink-0 text-gold" aria-hidden />
-              {methods.find((m) => m.id === payment)?.note} AZMARO never stores card or bank details.
-            </p>
-          </fieldset>
-        </div>
-
-        <aside aria-labelledby="checkout-summary" className="lg:sticky lg:top-[calc(var(--az-header-h)+1.5rem)] lg:self-start">
-          <div className="az-panel p-6 sm:p-7">
-            <h2 id="checkout-summary" className="font-serif text-2xl">
-              Order summary
-            </h2>
-            <ul className="mt-6 space-y-4">
-              {buyable.map((l) => (
-                <li key={`${l.slug}-${l.sizeMl}`} className="flex items-center gap-4">
-                  <div className="relative aspect-[4/5] w-14 shrink-0 overflow-hidden border border-line-soft">
-                    {l.product.image ? (
-                      <Image src={l.product.image.src} alt="" fill sizes="56px" className="object-cover" />
-                    ) : (
-                      <ProductArtwork brandName={l.product.brandName} name={l.product.name} size="thumb" />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm text-ink">{l.product.name}</p>
-                    <p className="text-[0.7rem] tracking-[0.08em] text-muted uppercase">{l.sizeMl} ml</p>
-                    <div className="mt-1.5 flex items-center gap-3">
-                      <div className="inline-flex items-center border border-line-soft" role="group" aria-label={`Quantity for ${l.product.name}`}>
-                        <button
-                          type="button"
-                          className="grid size-7 place-items-center text-ink-2 hover:text-gold-light disabled:opacity-40"
-                          aria-label={l.qty === 1 ? `Remove ${l.product.name}` : `Decrease quantity of ${l.product.name}`}
-                          title={l.qty === 1 ? "Remove" : "Decrease"}
-                          disabled={pending}
-                          onClick={() => (l.qty === 1 ? quote.remove(l) : quote.setQty(l, l.qty - 1))}
-                        >
-                          <Minus className="size-3" aria-hidden />
-                        </button>
-                        <span className="min-w-6 text-center text-xs tabular-nums" aria-live="polite">
-                          {l.qty}
-                        </span>
-                        <button
-                          type="button"
-                          className="grid size-7 place-items-center text-ink-2 hover:text-gold-light disabled:opacity-40"
-                          aria-label={`Increase quantity of ${l.product.name}`}
-                          title="Increase"
-                          disabled={pending || l.qty >= MAX_QTY}
-                          onClick={() => quote.setQty(l, l.qty + 1)}
-                        >
-                          <Plus className="size-3" aria-hidden />
-                        </button>
-                      </div>
-                      <button
-                        type="button"
-                        className="text-[0.7rem] text-muted underline-offset-2 hover:text-danger hover:underline"
-                        disabled={pending}
-                        onClick={() => quote.remove(l)}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                  <p className="self-start text-sm font-semibold tabular-nums">{formatPrice(l.lineTotal ?? 0)}</p>
-                </li>
-              ))}
-            </ul>
-            <div className="az-rule my-6" />
-            <OrderSummaryRows totals={quote.totals} mrpSavings={mrpSavings(buyable)} />
-            {quote.prefs.discountCode && quote.discount?.valid && (
-              <p className="mt-3 text-xs text-success">Code {quote.prefs.discountCode} applied.</p>
-            )}
-          </div>
-
-          {submitError && (
-            <Notice tone="error" className="mt-4">
-              {submitError}
-            </Notice>
+              {submitError && <Notice tone="error" className="mt-4">{submitError}</Notice>}
+              <Button type="submit" block disabled={pending || !canPlaceOrder} className="mt-6">{orderLabel}</Button>
+              <p className="mt-3 text-center text-xs text-ink-2">
+                By placing your order, you agree to our <Link href="/terms" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-gold-light">terms</Link>.
+              </p>
+            </>
           )}
-          <button type="submit" className="az-btn az-btn-primary mt-4 w-full" disabled={pending || methods.length === 0}>
-            {pending ? "Placing order…" : testMode ? "Place test order" : payOnline ? `Pay ${formatPrice(quote.totals.total)}` : "Place order"}
-          </button>
-          <p className="mt-3 text-center text-[0.7rem] text-muted">
-            By placing your order you agree to our{" "}
-            <Link href="/terms" className="underline underline-offset-2 hover:text-gold-light">
-              terms
-            </Link>
-            .
-          </p>
-        </aside>
-      </form>
+        </form>
+      </div>
     </>
+  );
+}
+
+function DeliveryFeedback({ delivery, checking, testMode }: { delivery: ServiceabilityResult | null; checking: boolean; testMode: boolean }) {
+  let message = "We’ll confirm delivery before dispatch.";
+  if (checking) message = "Checking delivery…";
+  else if (delivery) message = [delivery.courier, delivery.estimate].filter(Boolean).join(" · ") || delivery.message;
+  return (
+    <p role="status" className={cn("flex items-start gap-2 text-sm leading-snug", delivery?.status === "unserviceable" ? "text-danger" : "text-ink-2")}>
+      <Truck className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <span>{delivery?.demo && !testMode && "Test estimate · "}{message}</span>
+    </p>
   );
 }

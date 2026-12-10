@@ -41,14 +41,17 @@ export function resolveLines(lines: CartLine[], products: ProductSummary[]): Res
 export const mrpSavings = (lines: ResolvedLine[]) =>
   lines.reduce((s, l) => s + (l.available && l.unitMrp !== null && l.unitPrice !== null ? (l.unitMrp - l.unitPrice) * l.qty : 0), 0);
 
+export const cartSubtotal = (lines: ResolvedLine[]) =>
+  lines.reduce((sum, line) => sum + (line.available ? Math.round((line.lineTotal ?? 0) * 100) : 0), 0) / 100;
+
 export function computeTotals(lines: ResolvedLine[], discount: number, delivery: number | null): OrderTotals {
-  const subtotal = lines.reduce((sum, l) => sum + (l.available && l.lineTotal ? l.lineTotal : 0), 0);
-  const safeDiscount = Math.min(Math.max(0, Math.round(discount)), subtotal);
+  const subtotal = cartSubtotal(lines);
+  const safeDiscount = Math.min(Math.max(0, Math.round(discount * 100) / 100), subtotal);
   return {
     subtotal,
     discount: safeDiscount,
     delivery,
-    total: subtotal - safeDiscount + (delivery ?? 0),
+    total: Math.round((subtotal - safeDiscount + (delivery ?? 0)) * 100) / 100,
     hasUnpricedItems: lines.some((l) => !l.available),
   };
 }

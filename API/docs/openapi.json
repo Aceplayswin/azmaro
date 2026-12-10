@@ -9715,6 +9715,10 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 128
+                  },
+                  "adminOnly": {
+                    "description": "Require staff access for an admin panel sign-in.",
+                    "type": "boolean"
                   }
                 },
                 "required": [

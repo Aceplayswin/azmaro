@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { db, sql, type SessionRow } from "../db";
 import { findUserWithRole } from "../modules/auth/auth.service";
-import { COOKIES, setAccessCookie, signAccessToken, verifyAccessToken } from "../modules/auth/tokens";
+import { setAccessCookie, signAccessToken, verifyAccessToken, type SessionCookies } from "../modules/auth/tokens";
 import { sha256 } from "../utils/crypto";
 import { forbidden, unauthorized } from "../utils/errors";
 
@@ -41,11 +41,11 @@ async function loadContext(userId: string, tokenVersion: number | null, via: Aut
  * (sliding session, no refresh-token rotation here – that happens only on
  * POST /auth/refresh to avoid races between parallel requests).
  */
-export async function authenticate(req: Request, res: Response, next: NextFunction) {
+export const authenticate = (names: SessionCookies) => async (req: Request, res: Response, next: NextFunction) => {
   const header = req.headers.authorization;
   const bearer = header?.startsWith("Bearer ") ? header.slice(7).trim() : null;
   const cookies = (req.cookies ?? {}) as Record<string, string | undefined>;
-  const token = bearer ?? cookies[COOKIES.access];
+  const token = bearer ?? cookies[names.access];
 
   if (token) {
     const payload = verifyAccessToken(token);
@@ -59,19 +59,19 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     if (bearer) return next(); // invalid bearer: stay anonymous (requireAuth will 401)
   }
 
-  const refresh = cookies[COOKIES.refresh];
+  const refresh = cookies[names.refresh];
   if (refresh) {
     const session = await db.one<SessionRow>(sql`SELECT * FROM sessions WHERE refreshTokenHash = ${sha256(refresh)}`);
     if (session && !session.revokedAt && session.expiresAt > new Date()) {
       const ctx = await loadContext(session.userId, null, "cookie");
       if (ctx) {
-        setAccessCookie(res, signAccessToken({ id: ctx.userId, role: ctx.role, tokenVersion: ctx.tokenVersion }));
+        setAccessCookie(res, signAccessToken({ id: ctx.userId, role: ctx.role, tokenVersion: ctx.tokenVersion }), names);
         req.auth = ctx;
       }
     }
   }
   next();
-}
+};
 
 export function requireAuth(req: Request, _res: Response, next: NextFunction) {
   if (!req.auth) return next(unauthorized());

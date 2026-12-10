@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import supertest from "supertest";
 import { devOutbox } from "../src/integrations/messaging";
 import type { SessionRow, UserRow } from "../src/db";
-import { client, countRows, db, findRow, registerCustomer, sql, uniqueEmail } from "./helpers";
+import { client, countRows, db, findRow, getApp, registerCustomer, sql, uniqueEmail } from "./helpers";
 
 const lastToken = (to: string, template: string) => {
   const mail = [...devOutbox()].reverse().find((m) => m.to === to && m.template === template);
@@ -59,9 +60,46 @@ describe("authentication", () => {
     expect((await c.get("/api/v1/auth/me")).status).toBe(200);
   });
 
+  it("keeps storefront and admin sign-in, renewal and sign-out independent in one browser", async () => {
+    const browser = await client();
+    const customer = { email: uniqueEmail(), password: "Customer123" };
+    const staff = { email: "admin@azmaro.test", password: "AdminPassw0rd!2026", adminOnly: true };
+    const shopSession = () => browser.get("/api/auth/session");
+    const adminSession = () => browser.get("/api/v1/auth/me");
+
+    const shop = await browser.post("/api/auth/register", { name: "Shopper", ...customer });
+    expect(shop.status).toBe(200);
+    expect((await adminSession()).status).toBe(401);
+    const panel = await browser.post("/api/v1/auth/login", staff);
+    expect(panel.status).toBe(200);
+    expect((await shopSession()).body.user.email).toBe(customer.email);
+    expect((await browser.post("/api/v1/auth/login", { ...customer, adminOnly: true })).status).toBe(403);
+    expect((await adminSession()).body.data.email).toBe(staff.email);
+
+    // Once both access cookies expire, each app must renew only its own access cookie.
+    const refreshCookies = [shop, panel].flatMap((r) =>
+      ([] as string[]).concat(r.headers["set-cookie"] ?? []).filter((c) => /^azm_(store_)?rt=/.test(c)).map((c) => c.split(";")[0]!),
+    );
+    expect(refreshCookies).toHaveLength(2);
+    const api = supertest(await getApp());
+    const renewedShop = await api.get("/api/auth/session").set("Cookie", refreshCookies);
+    expect(renewedShop.body.user.email).toBe(customer.email);
+    expect(renewedShop.headers["set-cookie"]).toEqual([expect.stringMatching(/^azm_store_at=/)]);
+    const renewedPanel = await api.get("/api/v1/auth/me").set("Cookie", refreshCookies);
+    expect(renewedPanel.body.data.email).toBe(staff.email);
+    expect(renewedPanel.headers["set-cookie"]).toEqual([expect.stringMatching(/^azm_at=/)]);
+
+    expect((await browser.post("/api/auth/sign-out")).status).toBe(200);
+    expect((await shopSession()).body.user).toBeNull();
+    expect((await browser.post("/api/v1/auth/refresh")).status).toBe(200);
+    expect((await browser.post("/api/auth/sign-in", customer)).status).toBe(200);
+    expect((await adminSession()).body.data.email).toBe(staff.email);
+    expect((await browser.post("/api/v1/auth/logout")).status).toBe(200);
+    expect((await adminSession()).status).toBe(401);
+    expect((await shopSession()).body.user.email).toBe(customer.email);
+  });
+
   it("detects refresh-token reuse", async () => {
-    const supertest = (await import("supertest")).default;
-    const { getApp } = await import("./helpers");
     const app = await getApp();
     const { email, password } = await registerCustomer();
     const login = await supertest(app).post("/api/v1/auth/login").set("Authorization", "Bearer x").send({ email, password });

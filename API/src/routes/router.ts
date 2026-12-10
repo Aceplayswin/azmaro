@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from "express";
 import type { z } from "zod";
 import { authenticate, requireAuth, requirePermission } from "../middleware/auth";
+import { COOKIES } from "../modules/auth/tokens";
 import { registerRoute, type AuthLevel, type HttpMethod } from "../docs/registry";
 
 interface RouteOptions {
@@ -46,7 +47,7 @@ export function moduleRouter(basePath: string, tag: string, prefix = "/api/v1") 
       router[method](path, ...(options.middleware ?? []), ...guards, handler);
     };
 
-  router.use(authenticate);
+  router.use(authenticate(COOKIES));
 
   return {
     router,

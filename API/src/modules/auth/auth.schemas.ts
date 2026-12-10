@@ -11,6 +11,7 @@ export const registerSchema = z.object({
 export const loginSchema = z.object({
   email,
   password: z.string().min(1, "Enter your password.").max(128),
+  adminOnly: z.boolean().optional().describe("Require staff access for an admin panel sign-in."),
 });
 
 export const tokenSchema = z.object({ token: z.string().min(20).max(200) });

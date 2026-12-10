@@ -17,6 +17,14 @@ export const COOKIES = {
   wishlist: "azm_wl",
 } as const;
 
+// The admin panel uses the versioned API cookies above. The storefront has
+// its own pair even when both apps send requests to the same API host.
+export const STOREFRONT_COOKIES = {
+  access: "azm_store_at",
+  refresh: "azm_store_rt",
+} as const;
+export type SessionCookies = Pick<typeof COOKIES, "access" | "refresh"> | typeof STOREFRONT_COOKIES;
+
 export interface AccessTokenPayload {
   sub: string;
   role: string;
@@ -59,18 +67,18 @@ export function verifyAccessToken(token: string): AccessTokenPayload | null {
   }
 }
 
-export function setAccessCookie(res: Response, token: string) {
-  res.cookie(COOKIES.access, token, { ...base(), maxAge: accessTtlMs() });
+export function setAccessCookie(res: Response, token: string, names: SessionCookies = COOKIES) {
+  res.cookie(names.access, token, { ...base(), maxAge: accessTtlMs() });
 }
 
 /** Refresh cookie is scoped to /api so it is sent to both /api/v1 and the legacy /api routes. */
-export function setRefreshCookie(res: Response, token: string) {
-  res.cookie(COOKIES.refresh, token, { ...base(), path: "/api", maxAge: refreshTtlMs() });
+export function setRefreshCookie(res: Response, token: string, names: SessionCookies = COOKIES) {
+  res.cookie(names.refresh, token, { ...base(), path: "/api", maxAge: refreshTtlMs() });
 }
 
-export function clearAuthCookies(res: Response) {
-  res.clearCookie(COOKIES.access, { ...base() });
-  res.clearCookie(COOKIES.refresh, { ...base(), path: "/api" });
+export function clearAuthCookies(res: Response, names: SessionCookies = COOKIES) {
+  res.clearCookie(names.access, { ...base() });
+  res.clearCookie(names.refresh, { ...base(), path: "/api" });
 }
 
 export function setCsrfCookie(res: Response, token: string) {

@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, errorMessage } from "@/lib/api";
-import type { User } from "@/lib/types";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -17,12 +16,7 @@ export default function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      const { data } = await api<{ user: User }>("/auth/login", { method: "POST", body: { email, password } });
-      if (!data.user.isAdmin) {
-        await api("/auth/logout", { method: "POST" }).catch(() => undefined);
-        setError("This account doesn't have admin access.");
-        return;
-      }
+      await api("/auth/login", { method: "POST", body: { email, password, adminOnly: true } });
       router.replace("/dashboard");
     } catch (err) {
       setError(errorMessage(err));

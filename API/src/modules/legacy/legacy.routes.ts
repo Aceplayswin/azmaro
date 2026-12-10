@@ -9,7 +9,7 @@ import { AppError } from "../../utils/errors";
 import { money, round2, sum, toAmount } from "../../utils/money";
 import { email as emailSchema, indianPhone, nonEmpty, orderNumber as orderNumberSchema, password as passwordSchema, pin as pinSchema } from "../../validators/common";
 import * as authService from "../auth/auth.service";
-import { COOKIES, clearAuthCookies, setAccessCookie, setRefreshCookie, signAccessToken } from "../auth/tokens";
+import { STOREFRONT_COOKIES, clearAuthCookies, setAccessCookie, setRefreshCookie, signAccessToken } from "../auth/tokens";
 import { loadProducts, variantAvailability } from "../catalogue/catalogue.mapper";
 import { publishedBrands } from "../catalogue/catalogue.controller";
 import { countProducts, findProductCards, findProductIds, PRODUCT_ORDER, publicProductWhere, relatedProducts } from "../catalogue/products.service";
@@ -32,7 +32,7 @@ import { LEGACY_STATUS_LABEL, legacyBrand, legacyEvents, legacyOrder, legacyProd
  */
 export const legacyRouter = Router();
 legacyRouter.use(originCheck);
-legacyRouter.use(authenticate);
+legacyRouter.use(authenticate(STOREFRONT_COOKIES));
 
 type Handler = (req: Request, res: Response) => Promise<unknown>;
 const h = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
@@ -308,8 +308,8 @@ const sessionUser = (u: { name: string; email: string }) => ({ name: u.name, ema
 
 async function legacyStartSession(req: Request, res: Response, user: NonNullable<Awaited<ReturnType<typeof authService.getUser>>>) {
   const refresh = await authService.createSession(user.id, { userAgent: req.get("user-agent"), ip: req.ip });
-  setAccessCookie(res, signAccessToken({ id: user.id, role: user.role.name, tokenVersion: user.tokenVersion }));
-  setRefreshCookie(res, refresh);
+  setAccessCookie(res, signAccessToken({ id: user.id, role: user.role.name, tokenVersion: user.tokenVersion }), STOREFRONT_COOKIES);
+  setRefreshCookie(res, refresh, STOREFRONT_COOKIES);
 }
 
 legacyRouter.get("/auth/session", (req, res) => {
@@ -331,8 +331,8 @@ legacyRouter.post("/auth/register", rateLimiters.auth(), h(async (req, res) => {
 }));
 
 legacyRouter.post("/auth/sign-out", h(async (req, res) => {
-  await authService.revokeSession((req.cookies as Record<string, string | undefined>)?.[COOKIES.refresh]);
-  clearAuthCookies(res);
+  await authService.revokeSession((req.cookies as Record<string, string | undefined>)?.[STOREFRONT_COOKIES.refresh]);
+  clearAuthCookies(res, STOREFRONT_COOKIES);
   res.json({ ok: true });
 }));
 

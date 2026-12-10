@@ -70,7 +70,8 @@ List endpoints accept `page` (default 1) and `pageSize` (default 24, max 100) an
 * **Roles:** `CUSTOMER`, `STAFF` (operations, no settings / refunds / roles), `ADMIN` (`*`). Admin routes
   require `admin:access` plus a specific permission (listed on each route in Swagger).
 * **Rate limits:** global, auth (login/register/reset) and form (contact, newsletter, tracking) limiters.
-* **Guest cart / wishlist:** opaque `azm_cart` / `azm_wl` cookies; merged into the account on sign-in.
+* **Guest cart / wishlist:** shopping sign-ins merge the contents of the `azm_cart` and `azm_wl` guest cookies.
+  The admin panel sends `adminOnly: true` to `POST /auth/login` to require staff access and leave guest data with the shopper.
 
 ### Example (browser, via the Next.js proxy)
 
@@ -225,7 +226,8 @@ Full request schemas for every endpoint are in Swagger.
 
 Mounted at `/api/*` (disable with `LEGACY_API_ENABLED=false` once the web app moves to v1). They keep the exact
 shapes in `web/src/types/*.ts` and return `{ ok: false, message }` on errors. CSRF protection: Origin check +
-`SameSite=Lax` cookies.
+`SameSite=Lax` cookies. The storefront uses its own HTTP-only `azm_store_at` and `azm_store_rt` cookies
+  so a shopper and an administrator can stay signed in independently in the same browser.
 
 `GET /api/health` · `GET /api/status` · `GET /api/products` (`?featured=1`, `?brand=`, `?slugs=`) · `GET /api/products/slugs` ·
 `GET /api/products/:slug` · `GET /api/brands` (`?featured=1`) · `GET /api/brands/:slug` · `GET /api/search` ·

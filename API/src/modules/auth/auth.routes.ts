@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { rateLimiters } from "../../middleware/security";
 import { moduleRouter } from "../../routes/router";
 import { randomToken } from "../../utils/crypto";
-import { unauthorized } from "../../utils/errors";
+import { forbidden, unauthorized } from "../../utils/errors";
 import { created, ok } from "../../utils/response";
 import { mergeGuestCart } from "../cart/cart.service";
 import { mergeGuestWishlist } from "../wishlist/wishlist.service";
@@ -19,15 +19,23 @@ import {
 
 const meta = (req: Request) => ({ userAgent: req.get("user-agent"), ip: req.ip });
 
-/** Issue access + refresh cookies, rotate the CSRF token and merge guest cart / wishlist. */
-async function startSession(req: Request, res: Response, user: NonNullable<Awaited<ReturnType<typeof auth.getUser>>>) {
+/** Start the requested session. Only shopping sessions take ownership of guest data. */
+async function startSession(
+  req: Request,
+  res: Response,
+  user: NonNullable<Awaited<ReturnType<typeof auth.getUser>>>,
+  adminOnly = false,
+) {
+  if (adminOnly && !auth.toUserDto(user).isAdmin) throw forbidden("This account doesn't have admin access.");
   const refresh = await auth.createSession(user.id, meta(req));
   setAccessCookie(res, signAccessToken({ id: user.id, role: user.role.name, tokenVersion: user.tokenVersion }));
   setRefreshCookie(res, refresh);
   const csrf = randomToken(24);
   setCsrfCookie(res, csrf);
-  await mergeGuestCart(req, res, user.id);
-  await mergeGuestWishlist(req, res, user.id);
+  if (!adminOnly) {
+    await mergeGuestCart(req, res, user.id);
+    await mergeGuestWishlist(req, res, user.id);
+  }
   return csrf;
 }
 
@@ -64,9 +72,9 @@ authRoutes.post(
   "/login",
   { summary: "Sign in (customer or admin)", body: schemas.loginSchema, middleware: [authLimiter] },
   async (req, res) => {
-    const { email, password } = schemas.loginSchema.parse(req.body);
+    const { email, password, adminOnly } = schemas.loginSchema.parse(req.body);
     const user = await auth.verifyCredentials(email, password);
-    const csrfToken = await startSession(req, res, user);
+    const csrfToken = await startSession(req, res, user, adminOnly);
     return ok(res, { user: auth.toUserDto(user), csrfToken }, "Signed in.");
   },
 );

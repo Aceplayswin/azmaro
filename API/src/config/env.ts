@@ -56,11 +56,17 @@ const schema = z.object({
   RAZORPAY_KEY_SECRET: optionalString,
   RAZORPAY_WEBHOOK_SECRET: optionalString,
 
-  SHIPPING_PROVIDER: z.enum(["none", "shiprocket"]).default("none"),
-  SHIPROCKET_EMAIL: optionalString,
-  SHIPROCKET_PASSWORD: optionalString,
-  SHIPROCKET_PICKUP_LOCATION: optionalString,
-  SHIPROCKET_PICKUP_PIN: optionalString,
+  SHIPPING_PROVIDER: z.enum(["none", "delhivery"]).default("none"),
+  /** Staging and production use different hosts and different tokens. */
+  DELHIVERY_ENV: z.enum(["staging", "production"]).default("staging"),
+  DELHIVERY_API_TOKEN: optionalString,
+  /** Pickup warehouse name exactly as registered with Delhivery (case-sensitive). */
+  DELHIVERY_PICKUP_LOCATION: optionalString,
+  /** Warehouse PIN – only used to ask Delhivery for transit days. */
+  DELHIVERY_PICKUP_PIN: optionalString,
+  DELHIVERY_SHIPPING_MODE: z.enum(["Surface", "Express"]).default("Surface"),
+  DELHIVERY_SELLER_GSTIN: optionalString,
+  DELHIVERY_HSN_CODE: optionalString,
   /** Shared secret couriers must send in the X-Courier-Token header on status webhooks. */
   COURIER_WEBHOOK_SECRET: optionalString,
 
@@ -123,8 +129,8 @@ export const integrations = {
     webhookSecretConfigured: Boolean(env.RAZORPAY_WEBHOOK_SECRET),
   },
   shipping: {
-    shiprocket:
-      env.SHIPPING_PROVIDER === "shiprocket" && Boolean(env.SHIPROCKET_EMAIL && env.SHIPROCKET_PASSWORD),
+    delhivery:
+      env.SHIPPING_PROVIDER === "delhivery" && Boolean(env.DELHIVERY_API_TOKEN && env.DELHIVERY_PICKUP_LOCATION),
     webhookSecretConfigured: Boolean(env.COURIER_WEBHOOK_SECRET),
   },
   email: Boolean(env.EMAIL_WEBHOOK_URL),

@@ -59,7 +59,7 @@ function Dashboard({ user }: { user: SessionUser }) {
 
   return (
     <div className="grid gap-8 lg:grid-cols-[15rem_1fr] lg:gap-12">
-      <nav aria-label="Account sections" className="az-panel self-start p-2">
+      <nav aria-label="Account sections" className="az-panel self-start p-2 [&_a]:cursor-pointer [&_button]:cursor-pointer">
         <div className="hidden border-b border-line-soft px-4 pt-3 pb-4 lg:block">
           <p className="text-sm text-ink">{user.name}</p>
           <p className="truncate text-xs text-muted">{user.email}</p>

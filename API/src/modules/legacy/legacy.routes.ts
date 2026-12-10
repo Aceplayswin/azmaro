@@ -54,7 +54,7 @@ legacyRouter.get("/status", h(async (_req, res) => {
       codEnabled: payments.codEnabled,
       codMaxOrderInr: payments.codMaxOrderInr === null ? null : Number(payments.codMaxOrderInr),
     },
-    shipping: { configured: integrations.shipping.shiprocket },
+    shipping: { configured: integrations.shipping.delhivery },
     auth: { configured: true },
   });
 }));

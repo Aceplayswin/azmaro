@@ -1,6 +1,6 @@
 import { env, integrations } from "../../config/env";
 import { AppError } from "../../utils/errors";
-import { ShiprocketProvider } from "./shiprocket";
+import { DelhiveryProvider } from "./delhivery";
 import type { ServiceabilityResult, ShippingProvider } from "./types";
 
 /**
@@ -42,14 +42,14 @@ let provider: ShippingProvider | null = null;
 
 export function getShippingProvider(): ShippingProvider {
   if (provider) return provider;
-  provider = integrations.shipping.shiprocket ? new ShiprocketProvider() : new DevelopmentShippingProvider();
+  provider = integrations.shipping.delhivery ? new DelhiveryProvider() : new DevelopmentShippingProvider();
   return provider;
 }
 
 export function shippingIntegrationStatus() {
   return {
-    provider: integrations.shipping.shiprocket ? "shiprocket" : env.INTEGRATION_MODE === "demo" ? "development" : "none",
-    configured: integrations.shipping.shiprocket,
+    provider: integrations.shipping.delhivery ? "delhivery" : env.INTEGRATION_MODE === "demo" ? "development" : "none",
+    configured: integrations.shipping.delhivery,
     webhookSecretConfigured: integrations.shipping.webhookSecretConfigured,
   };
 }

@@ -1,12 +1,14 @@
+import type { Request } from "express";
 import { z } from "zod";
 import { env } from "../../config/env";
+import { delhiveryScanSchema } from "../../integrations/shipping/delhivery";
 import { rateLimiters } from "../../middleware/security";
 import { moduleRouter } from "../../routes/router";
 import { safeEqual } from "../../utils/crypto";
 import { AppError } from "../../utils/errors";
 import { ok } from "../../utils/response";
 import { orderNumber, pin } from "../../validators/common";
-import { checkServiceability, handleCourierWebhook, trackOrder } from "./shipping.service";
+import { checkServiceability, handleCourierWebhook, handleDelhiveryWebhook, trackOrder } from "./shipping.service";
 
 const serviceabilitySchema = z.object({ pin, cod: z.boolean().default(false) });
 const courierWebhookSchema = z.object({
@@ -18,6 +20,14 @@ const courierWebhookSchema = z.object({
   eventId: z.string().max(120).optional(),
 });
 const trackSchema = z.object({ orderNumber, contact: z.string().trim().min(5).max(191).describe("Email or phone used at checkout") });
+
+/** Couriers authenticate with the shared secret in X-Courier-Token. */
+function requireCourierToken(req: Request) {
+  const token = req.get("x-courier-token") ?? "";
+  if (!env.COURIER_WEBHOOK_SECRET || !safeEqual(token, env.COURIER_WEBHOOK_SECRET)) {
+    throw new AppError(401, "INVALID_SIGNATURE", "Courier webhook authentication failed.");
+  }
+}
 
 export const shippingRoutes = moduleRouter("/shipping", "Shipping");
 
@@ -36,18 +46,30 @@ shippingRoutes.post(
 );
 
 shippingRoutes.post(
+  "/webhooks/delhivery",
+  {
+    summary: "Delhivery scan push webhook",
+    description:
+      "Give Delhivery this URL and ask them to send the shared secret in the `X-Courier-Token` header (COURIER_WEBHOOK_SECRET). Takes Delhivery's standard scan payload. Repeated scans, unknown waybills and unknown statuses are acknowledged with 200 and ignored.",
+    body: delhiveryScanSchema,
+  },
+  async (req, res) => {
+    requireCourierToken(req);
+    const result = await handleDelhiveryWebhook(delhiveryScanSchema.parse(req.body));
+    return ok(res, result, result.recorded ? "Scan recorded." : "Scan ignored.");
+  },
+);
+
+shippingRoutes.post(
   "/webhooks/courier",
   {
-    summary: "Courier status webhook",
+    summary: "Generic courier status webhook",
     description:
       "Authenticated with the shared secret in the `X-Courier-Token` header (COURIER_WEBHOOK_SECRET). Body: { awb, status, description?, location?, occurredAt?, eventId? }. Events are de-duplicated by eventId.",
     body: courierWebhookSchema,
   },
   async (req, res) => {
-    const token = req.get("x-courier-token") ?? "";
-    if (!env.COURIER_WEBHOOK_SECRET || !safeEqual(token, env.COURIER_WEBHOOK_SECRET)) {
-      throw new AppError(401, "INVALID_SIGNATURE", "Courier webhook authentication failed.");
-    }
+    requireCourierToken(req);
     const result = await handleCourierWebhook(courierWebhookSchema.parse(req.body));
     return ok(res, { duplicate: result.duplicate }, result.duplicate ? "Duplicate event ignored." : "Event recorded.");
   },

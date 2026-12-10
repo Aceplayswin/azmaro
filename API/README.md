@@ -30,7 +30,7 @@ API/
 │   │   ├── settings/               admin-editable business settings (delivery charges, COD, policy, WhatsApp)
 │   │   ├── admin/                  catalogue, pricing, inventory, orders, customers, coupons, support, settings, dashboard, audit
 │   │   └── legacy/                 compatibility layer for the current web app (/api/*)
-│   ├── integrations/               payments/ (Razorpay, COD, development), shipping/ (Shiprocket, development), messaging/
+│   ├── integrations/               payments/ (Razorpay, COD, development), shipping/ (Delhivery, development), messaging/
 │   ├── db/                         mysql2 pool + transactions (client.ts), `sql` template builder (sql.ts), row types + enums (types.ts)
 │   └── validators/ · utils/ · types/ · docs/
 ├── db/
@@ -172,7 +172,7 @@ categories, cart decimal maths, coupons (percent/flat/min/max/usage limit), deli
 wishlist merge, wishlist moves, checkout validation, COD and online orders, idempotency, atomic stock decrement,
 order lookup and history, cancellation (restock + coupon release), status transitions, Razorpay order creation (network
 mocked), webhook signature / replay / amount / monotonic status, checkout signature verification, refund flagging,
-serviceability, manual shipments, courier webhooks, tracking, COD settlement, support, newsletter CSV, admin catalogue
+serviceability, manual shipments, Delhivery booking and scans (network mocked), courier webhooks, tracking, COD settlement, support, newsletter CSV, admin catalogue
 CRUD, image approval, and the legacy routes used by `web/`.
 
 ## Integrations requiring credentials
@@ -180,12 +180,15 @@ CRUD, image approval, and the legacy routes used by `web/`.
 | Integration | Status without credentials | To go live |
 |---|---|---|
 | **Razorpay** (UPI, cards, net banking) | Development adapter: test orders, `NOT_COLLECTED`, never marked paid | `PAYMENT_PROVIDER=razorpay`, `RAZORPAY_KEY_ID/SECRET`, `RAZORPAY_WEBHOOK_SECRET`; configure webhook `/api/v1/payments/webhooks/razorpay`; test end-to-end in Razorpay test mode |
-| **Shiprocket** (serviceability, AWB, tracking) | `UNAVAILABLE` serviceability, manual courier + AWB booking, staff-recorded events | `SHIPPING_PROVIDER=shiprocket`, `SHIPROCKET_*`; test with a real account |
-| Courier status webhooks | Rejected (401) | `COURIER_WEBHOOK_SECRET` |
+| **Delhivery** (serviceability, transit days, AWB, tracking) | `UNAVAILABLE` serviceability, manual courier + AWB booking, staff-recorded events | `SHIPPING_PROVIDER=delhivery`, `DELHIVERY_API_TOKEN`, `DELHIVERY_PICKUP_LOCATION`, `DELHIVERY_PICKUP_PIN`; test with `DELHIVERY_ENV=staging`, then switch to `production` with the production token |
+| Courier status webhooks | Rejected (401) | `COURIER_WEBHOOK_SECRET`; ask Delhivery to push scans to `/api/v1/shipping/webhooks/delhivery` with the secret in an `X-Courier-Token` header |
 | Transactional email (verify / reset / order) | Kept in a development outbox – nothing sent | `EMAIL_WEBHOOK_URL` (email service or automation endpoint) |
 | Contact / newsletter forwarding | Stored in MySQL only | `CONTACT_WEBHOOK_URL`, `NEWSLETTER_WEBHOOK_URL` |
 | WhatsApp / support contacts | `null` (hidden) | `PUT /api/v1/admin/settings/support` |
 | Delivery charges | `null` → "to be confirmed" | `PUT /api/v1/admin/settings/shipping` |
 
-The Razorpay and Shiprocket adapters are implemented against their documented APIs but have **not been exercised
+Not automated – do these in Delhivery One: printing labels, requesting a pickup, cancelling a booked shipment (cancelling the
+order here does not cancel the parcel), and orders above ₹50,000 (e-waybill; enter the AWB in the admin panel afterwards).
+
+The Razorpay and Delhivery adapters are implemented against their documented APIs but have **not been exercised
 against live accounts** – no real payment or shipment has been processed.

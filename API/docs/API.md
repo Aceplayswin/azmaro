@@ -37,7 +37,7 @@ Errors:
 | 413 | `PAYLOAD_TOO_LARGE` | Body > 100 kB |
 | 422 | `VALIDATION_ERROR`, `COUPON_INVALID`, `CART_EMPTY`, `INVALID_TRANSITION`, `COD_UNAVAILABLE` | Valid JSON, rejected by business rules |
 | 429 | `RATE_LIMITED` | Too many requests (see `RateLimit` headers) |
-| 502/503 | `PAYMENT_PROVIDER_ERROR`, `COURIER_NOT_CONFIGURED`, `DATABASE_UNAVAILABLE` | Upstream / integration unavailable |
+| 502/503 | `PAYMENT_PROVIDER_ERROR`, `COURIER_NOT_CONFIGURED`, `COURIER_REJECTED`, `DATABASE_UNAVAILABLE` | Upstream / integration unavailable |
 | 500 | `INTERNAL_ERROR` | Unexpected – details hidden in production |
 
 ### Money, prices and unverified data
@@ -184,7 +184,8 @@ open Razorpay Checkout with `keyId`, `providerOrderId`, `amountPaise`, `prefill`
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/shipping/serviceability` | `{ pin, cod? }` → `status SERVICEABLE\|UNSERVICEABLE\|UNAVAILABLE`, `courier`, `estimate`, `courierRate` – values come only from the courier |
-| POST | `/shipping/webhooks/courier` | Courier → API with **`X-Courier-Token`**. Body `{ awb, status, description?, location?, occurredAt?, eventId? }` |
+| POST | `/shipping/webhooks/delhivery` | Delhivery scan push → API with **`X-Courier-Token`**. Delhivery's standard payload `{ Shipment: { AWB, Status: { Status, StatusType, StatusDateTime, StatusLocation, Instructions } } }`; unknown waybills are acknowledged and ignored |
+| POST | `/shipping/webhooks/courier` | Any other courier → API with **`X-Courier-Token`**. Body `{ awb, status, description?, location?, occurredAt?, eventId? }` |
 | POST | `/tracking/lookup` | `{ orderNumber, contact }` → `{ orderStatus, shipments[{ courier, awb, status, events[] }], timeline[] }` |
 | GET | `/tracking/orders/:orderNumber` | Customer (owner) |
 

@@ -131,7 +131,7 @@ brands via `PATCH /api/v1/admin/brands/:id`.
 
 ## Integrations
 
-Payments (Razorpay: UPI, cards, net banking; COD), courier (Shiprocket), email and form forwarding sit behind adapters
+Payments (Razorpay: UPI, cards, net banking; COD), courier (Delhivery), email and form forwarding sit behind adapters
 in `API/src/integrations/`. Without credentials they run as clearly labelled development adapters: test orders with
 payment `NOT_COLLECTED`, no invented delivery estimates or scan events. See the credentials table in
 [`API/README.md`](API/README.md#integrations-requiring-credentials). Card, UPI and bank details are never collected

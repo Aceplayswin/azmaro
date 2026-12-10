@@ -179,7 +179,7 @@ export default function OrderDetailPage() {
                 <div className="flex items-end">
                   <button className="btn btn-primary" disabled={busy}>Book shipment</button>
                 </div>
-                <p className="text-xs text-muted sm:col-span-3">Enter the courier and AWB of a shipment you booked yourself (or leave both empty to book through the connected courier).</p>
+                <p className="text-xs text-muted sm:col-span-3">Leave both empty to book with Delhivery, or enter the courier and AWB of a shipment you booked yourself.</p>
               </form>
             )}
           </Section>

@@ -16,7 +16,7 @@ import {
   type ShipmentStatus,
 } from "../../db";
 import { getShippingProvider } from "../../integrations/shipping";
-import { mapShiprocketStatus } from "../../integrations/shipping/shiprocket";
+import { mapDelhiveryStatus, parseDelhiveryScan } from "../../integrations/shipping/delhivery";
 import { conflict, notFound, unprocessable } from "../../utils/errors";
 import { money, toAmount } from "../../utils/money";
 import { deliveryFeeFor } from "../checkout/quote.service";
@@ -98,12 +98,11 @@ export async function bookShipment(orderId: string, manual: { courier?: string; 
   } else {
     const { defaultWeightGrams } = await getSetting("shipping");
     const result = await provider.createShipment({
-      orderNumber: order.orderNumber,
-      createdAt: order.createdAt,
+      reference: shipments.length ? `${order.orderNumber}-${shipments.length + 1}` : order.orderNumber,
       customer: { name: order.shipName, email: order.email, phone: order.shipPhone },
       address: { line1: order.shipLine1, line2: order.shipLine2, landmark: order.shipLandmark, city: order.shipCity, state: order.shipState, pin: order.shipPin },
       items: items.map((i) => ({ name: `${i.brandName} ${i.productName} ${i.sizeMl}ml`, sku: i.sku, quantity: i.quantity, unitPrice: Number(i.unitPrice) })),
-      subtotal: Number(order.subtotal),
+      total: Number(order.total),
       paymentMethod: order.paymentMethod === "COD" ? "COD" : "PREPAID",
       weightGrams: defaultWeightGrams,
     });
@@ -142,6 +141,7 @@ export async function addShipmentEvent(
 ) {
   const shipment = await findShipment(db, sql`id = ${shipmentId}`);
   if (!shipment) throw notFound("Shipment");
+  const occurredAt = e.occurredAt ?? new Date();
   return transaction(async (tx) => {
     if (e.externalId) {
       const dup = await tx.one<ShipmentEventRow>(sql`SELECT * FROM shipment_events WHERE shipmentId = ${shipmentId} AND externalId = ${e.externalId}`);
@@ -152,12 +152,16 @@ export async function addShipmentEvent(
       status: e.status,
       description: e.description,
       location: e.location ?? null,
-      occurredAt: e.occurredAt ?? new Date(),
+      occurredAt,
       source,
       externalId: e.externalId ?? null,
     });
     const event = (await tx.one<ShipmentEventRow>(sql`SELECT * FROM shipment_events WHERE id = ${eventId}`))!;
-    await update(tx, "shipments", { status: e.status }, sql`id = ${shipmentId}`);
+    // Scans can arrive late (webhook + polling): an older one is recorded but must not move the status back.
+    const newer =
+      source === "COURIER" &&
+      (await tx.one(sql`SELECT id FROM shipment_events WHERE shipmentId = ${shipmentId} AND source = 'COURIER' AND occurredAt > ${occurredAt} LIMIT 1`));
+    if (!newer) await update(tx, "shipments", { status: e.status }, sql`id = ${shipmentId}`);
     await syncOrderStatus(tx, shipment.orderId, e.status, actor);
     return { event, duplicate: false };
   });
@@ -167,7 +171,7 @@ export async function addShipmentEvent(
 export async function refreshFromCourier(shipmentId: string) {
   const shipment = await findShipment(db, sql`id = ${shipmentId}`);
   const provider = getShippingProvider();
-  if (!shipment?.awb || shipment.provider !== provider.name || provider.isTest) return 0;
+  if (!shipment?.awb || shipment.provider !== provider.name) return 0;
   const tracking = await provider.track(shipment.awb);
   let added = 0;
   for (const ev of tracking.events) {
@@ -177,7 +181,20 @@ export async function refreshFromCourier(shipmentId: string) {
   return added;
 }
 
-/** Courier status webhook (already authenticated by the caller). */
+/**
+ * Delhivery scan push (already authenticated by the caller). Delhivery pushes
+ * every scan of the account, so unknown waybills and statuses are acknowledged
+ * and ignored instead of failing.
+ */
+export async function handleDelhiveryWebhook(payload: Parameters<typeof parseDelhiveryScan>[0]) {
+  const { awb, event } = parseDelhiveryScan(payload);
+  const shipment = event && (await findShipment(db, sql`awb = ${awb}`));
+  if (!shipment) return { recorded: false };
+  const { duplicate } = await addShipmentEvent(shipment.id, event, "COURIER", "courier");
+  return { recorded: !duplicate };
+}
+
+/** Generic courier status webhook (already authenticated by the caller). */
 export async function handleCourierWebhook(payload: {
   awb: string;
   status: string;
@@ -188,8 +205,9 @@ export async function handleCourierWebhook(payload: {
 }) {
   const shipment = await findShipment(db, sql`awb = ${payload.awb}`);
   if (!shipment) throw notFound("Shipment");
-  const status = (mapShiprocketStatus(payload.status) ?? (payload.status.toUpperCase() as ShipmentStatus)) as ShipmentStatus;
-  if (!(SHIPMENT_STATUSES as readonly string[]).includes(status)) throw unprocessable(`Unknown shipment status "${payload.status}".`, undefined, "UNKNOWN_STATUS");
+  const exact = SHIPMENT_STATUSES.find((s) => s === payload.status.toUpperCase());
+  const status = exact ?? mapDelhiveryStatus(payload.status);
+  if (!status) throw unprocessable(`Unknown shipment status "${payload.status}".`, undefined, "UNKNOWN_STATUS");
   const occurredAt = payload.occurredAt ? new Date(payload.occurredAt) : new Date();
   return addShipmentEvent(
     shipment.id,

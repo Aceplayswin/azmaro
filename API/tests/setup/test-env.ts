@@ -19,6 +19,7 @@ export function applyTestEnv() {
     CORS_ORIGINS: "http://localhost:3000",
     INTEGRATION_MODE: "demo",
     PAYMENT_PROVIDER: process.env.PAYMENT_PROVIDER ?? "none",
+    SHIPPING_PROVIDER: process.env.SHIPPING_PROVIDER ?? "none",
     RAZORPAY_WEBHOOK_SECRET: "test_razorpay_webhook_secret",
     COURIER_WEBHOOK_SECRET: "test_courier_webhook_secret",
     RATE_LIMIT_MAX: "100000",

@@ -2,7 +2,7 @@ import type { ShipmentStatus } from "../../db";
 
 export interface ServiceabilityResult {
   status: "SERVICEABLE" | "UNSERVICEABLE" | "UNAVAILABLE";
-  /** true when no real courier was consulted */
+  /** true when no real courier was consulted (development adapter or courier staging) */
   isTest: boolean;
   message: string;
   /** Courier-quoted rate in INR, or null */
@@ -14,12 +14,13 @@ export interface ServiceabilityResult {
 }
 
 export interface ShipmentRequest {
-  orderNumber: string;
-  createdAt: Date;
+  /** Order number, with a suffix when the order is shipped again – couriers require it to be unique. */
+  reference: string;
   customer: { name: string; email: string; phone: string };
   address: { line1: string; line2?: string | null; landmark?: string | null; city: string; state: string; pin: string };
   items: Array<{ name: string; sku: string | null; quantity: number; unitPrice: number }>;
-  subtotal: number;
+  /** Order total after discount and delivery charge: what a COD customer pays the courier. */
+  total: number;
   paymentMethod: "COD" | "PREPAID";
   weightGrams: number;
 }

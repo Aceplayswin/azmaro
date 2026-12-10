@@ -7,7 +7,7 @@ import { originCheck, rateLimiters } from "../../middleware/security";
 import { subscribe } from "../support/support.routes";
 import { AppError } from "../../utils/errors";
 import { money, round2, sum, toAmount } from "../../utils/money";
-import { email as emailSchema, indianPhone, nonEmpty, password as passwordSchema, pin as pinSchema } from "../../validators/common";
+import { email as emailSchema, indianPhone, nonEmpty, orderNumber as orderNumberSchema, password as passwordSchema, pin as pinSchema } from "../../validators/common";
 import * as authService from "../auth/auth.service";
 import { COOKIES, clearAuthCookies, setAccessCookie, setRefreshCookie, signAccessToken } from "../auth/tokens";
 import { loadProducts, variantAvailability } from "../catalogue/catalogue.mapper";
@@ -17,8 +17,9 @@ import { scoreProduct, searchTerms } from "../catalogue/search";
 import { deliveryFeeFor, evaluateCoupon } from "../checkout/quote.service";
 import * as cartService from "../cart/cart.service";
 import { rememberCustomerDetails } from "../customers/address-book";
-import { loadOrders } from "../orders/order.dto";
+import { findOrder, loadOrders } from "../orders/order.dto";
 import { findOrderForCustomer, placeOrder } from "../orders/order.service";
+import { retryPayment, verifyRazorpayCheckout } from "../payments/payment.service";
 import { getShippingProvider } from "../../integrations/shipping";
 import { getSetting } from "../settings/settings.service";
 import { LEGACY_STATUS_LABEL, legacyBrand, legacyEvents, legacyOrder, legacyProduct, legacySummary } from "./legacy.mappers";
@@ -226,6 +227,13 @@ legacyRouter.post("/orders", h(async (req, res) => {
     paymentMethod: input.paymentMethod.toUpperCase() as "UPI" | "CARD" | "NETBANKING" | "COD",
     couponCode: input.discountCode || null,
     userId: req.auth?.userId ?? null,
+  }).catch(async (e: unknown) => {
+    // The order was saved but the gateway didn't respond: return it, so the customer can pay for
+    // this order instead of placing a second one.
+    const saved = e instanceof AppError && e.code === "PAYMENT_PROVIDER_ERROR" ? (e.details as { orderNumber: string }).orderNumber : null;
+    const order = saved ? await findOrder(sql`orderNumber = ${saved}`) : null;
+    if (!order) throw e;
+    return { order, payment: null, replayed: false };
   });
   // Signed-in customers: keep their address book and phone up to date (never blocks the order).
   if (req.auth && !result.replayed) {
@@ -240,6 +248,34 @@ legacyRouter.get("/orders", h(async (req, res) => {
     await db.many<OrderRecord>(sql`SELECT * FROM orders WHERE userId = ${req.auth.userId} ORDER BY createdAt DESC, id DESC LIMIT 50`),
   );
   res.json({ ok: true, orders: orders.map((o) => legacyOrder(o)) });
+}));
+
+/** Start (or reopen) online payment for the signed-in customer's unpaid order. */
+legacyRouter.post("/payments/start", h(async (req, res) => {
+  if (!req.auth) return res.status(401).json({ ok: false, message: "Please sign in." });
+  const { orderNumber } = z.object({ orderNumber: orderNumberSchema }).parse(req.body);
+  const order = await findOrderForCustomer(orderNumber, { userId: req.auth.userId });
+  const payment = await retryPayment(order.id);
+  res.json({ ok: true, payment });
+}));
+
+/** Razorpay Checkout success callback: the signature is verified before anything is marked paid. */
+legacyRouter.post("/payments/verify", h(async (req, res) => {
+  const body = z
+    .object({
+      orderNumber: orderNumberSchema,
+      razorpay_order_id: z.string().min(5).max(100),
+      razorpay_payment_id: z.string().min(5).max(100),
+      razorpay_signature: z.string().min(10).max(200),
+    })
+    .parse(req.body);
+  await verifyRazorpayCheckout({
+    orderNumber: body.orderNumber,
+    razorpayOrderId: body.razorpay_order_id,
+    razorpayPaymentId: body.razorpay_payment_id,
+    razorpaySignature: body.razorpay_signature,
+  });
+  res.json({ ok: true, order: legacyOrder((await findOrder(sql`orderNumber = ${body.orderNumber}`))!) });
 }));
 
 legacyRouter.post("/orders/track", rateLimiters.forms(), h(async (req, res) => {

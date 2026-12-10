@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { env } from "../../config/env";
 import { db, insert, isDuplicateKey, join, sql, transaction, update, type Db, type OrderRecord, type PaymentRow, type PaymentStatus } from "../../db";
 import { codProvider, getOnlinePaymentProvider, getRazorpay } from "../../integrations/payments";
-import type { ClientAction, NormalisedWebhookEvent, WebhookCapableProvider } from "../../integrations/payments/types";
+import { RazorpayProvider } from "../../integrations/payments/razorpay";
+import type { ClientAction, CreatePaymentInput, NormalisedWebhookEvent, WebhookCapableProvider } from "../../integrations/payments/types";
 import { ProviderError } from "../../integrations/http";
 import { addStatusHistory } from "../orders/order.dto";
 import { AppError, notFound, serviceUnavailable, unprocessable } from "../../utils/errors";
@@ -24,6 +25,15 @@ export interface PaymentInitiation {
   clientAction: ClientAction;
 }
 
+const paymentInput = (order: OrderRecord, idempotencyKey: string): CreatePaymentInput => ({
+  orderNumber: order.orderNumber,
+  amountPaise: toPaise(order.total),
+  currency: "INR",
+  method: order.paymentMethod,
+  customer: { name: order.shipName, email: order.email, phone: order.phone },
+  idempotencyKey,
+});
+
 /** Create a payment attempt for an order and update the order's payment state. */
 export async function initiatePayment(orderId: string, idempotencyKey = `pay_${randomUUID()}`): Promise<PaymentInitiation> {
   const existing = await db.one<PaymentRow>(sql`SELECT * FROM payments WHERE idempotencyKey = ${idempotencyKey}`);
@@ -40,14 +50,7 @@ export async function initiatePayment(orderId: string, idempotencyKey = `pay_${r
 
   let result;
   try {
-    result = await provider.createPayment({
-      orderNumber: order.orderNumber,
-      amountPaise: toPaise(order.total),
-      currency: "INR",
-      method: order.paymentMethod,
-      customer: { name: order.shipName, email: order.email, phone: order.phone },
-      idempotencyKey,
-    });
+    result = await provider.createPayment(paymentInput(order, idempotencyKey));
   } catch (e) {
     await insert(db, "payments", {
       orderId,
@@ -60,7 +63,9 @@ export async function initiatePayment(orderId: string, idempotencyKey = `pay_${r
       isTest: provider.isTest,
     });
     await update(db, "orders", { paymentStatus: "FAILED" }, sql`id = ${orderId}`);
-    throw new AppError(502, "PAYMENT_PROVIDER_ERROR", "We couldn't start the payment. Your order is saved – please try paying again.");
+    throw new AppError(502, "PAYMENT_PROVIDER_ERROR", "We couldn't start the payment. Your order is saved – please try paying again.", {
+      orderNumber: order.orderNumber,
+    });
   }
 
   await transaction(async (tx) => {
@@ -86,12 +91,26 @@ export async function initiatePayment(orderId: string, idempotencyKey = `pay_${r
   return { provider: provider.name, status: result.status, isTest: result.isTest, message: result.message, clientAction: result.clientAction };
 }
 
-/** Retry payment for an order still awaiting payment (new attempt, new idempotency key). */
+/**
+ * Retry payment for an order still awaiting payment. An open Razorpay order is reopened
+ * (so a customer can never pay twice); otherwise a new attempt is created.
+ */
 export async function retryPayment(orderId: string, idempotencyKey?: string) {
   const order = await db.one<OrderRecord>(sql`SELECT * FROM orders WHERE id = ${orderId}`);
   if (!order) throw notFound("Order");
   if (order.status !== "PENDING_PAYMENT" || order.paymentMethod === "COD")
     throw unprocessable("This order is not awaiting payment.", undefined, "PAYMENT_NOT_REQUIRED");
+  const provider = getOnlinePaymentProvider();
+  if (provider instanceof RazorpayProvider) {
+    const open = await db.one<PaymentRow>(sql`
+      SELECT * FROM payments WHERE orderId = ${orderId} AND provider = 'razorpay' AND status = 'PENDING' AND providerOrderId IS NOT NULL
+      ORDER BY createdAt DESC, id DESC LIMIT 1`);
+    // Razorpay orders belong to the key mode (test/live) that created them.
+    if (open?.providerOrderId && open.isTest === provider.isTest) {
+      const { status, isTest, message, clientAction } = provider.resumePayment(open.providerOrderId, paymentInput(order, open.idempotencyKey));
+      return { provider: provider.name, status, isTest, message, clientAction } satisfies PaymentInitiation;
+    }
+  }
   return initiatePayment(orderId, idempotencyKey ? `retry:${idempotencyKey}` : undefined);
 }
 

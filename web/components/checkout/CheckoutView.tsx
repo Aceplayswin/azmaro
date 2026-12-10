@@ -16,6 +16,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState, LoadingState, Notice } from "@/components/ui/States";
 import type { ProductSummary } from "@/lib/catalogue/summary";
 import type { Order, OrderAddress, PaymentMethod } from "@/types/api";
+import { confirmationHref, loadRazorpay, needsPayment, rememberOrder } from "@/lib/payments/razorpay";
 import { loginHref, signOut, useSession } from "@/lib/session";
 import { useHydrated } from "@/lib/store/persistent-store";
 import { cn, formatPrice } from "@/lib/utils";
@@ -28,9 +29,9 @@ import {
 } from "@/lib/validation";
 
 const PAYMENT_METHODS: Array<{ id: PaymentMethod; label: string; icon: typeof Smartphone; note: string }> = [
-  { id: "upi", label: "UPI", icon: Smartphone, note: "Pay with any UPI app on our payment partner's secure page." },
-  { id: "card", label: "Cards", icon: CreditCard, note: "Credit and debit cards, entered only on our payment partner's secure page." },
-  { id: "netbanking", label: "Net banking", icon: Building2, note: "Choose your bank on our payment partner's secure page." },
+  { id: "upi", label: "UPI", icon: Smartphone, note: "Pay with any UPI app in Razorpay's secure window." },
+  { id: "card", label: "Cards", icon: CreditCard, note: "Credit and debit cards, entered only in Razorpay's secure window." },
+  { id: "netbanking", label: "Net banking", icon: Building2, note: "Choose your bank in Razorpay's secure window." },
   { id: "cod", label: "Cash on delivery", icon: Banknote, note: "Pay in cash when your order arrives, subject to eligibility." },
 ];
 
@@ -46,8 +47,6 @@ type FormState = {
 };
 
 type Errors = Partial<Record<keyof FormState, string | null>>;
-
-export const LAST_ORDER_KEY = "azmaro.last-order";
 
 export function CheckoutView({
   products,
@@ -88,6 +87,12 @@ export function CheckoutView({
   useEffect(() => {
     if (user === null) router.replace(loginHref("/checkout"));
   }, [user, router]);
+
+  // Fetch Razorpay's script early so its window opens without a wait.
+  const payOnline = payment !== "cod" && !testMode;
+  useEffect(() => {
+    if (payOnline) loadRazorpay().catch(() => undefined);
+  }, [payOnline]);
 
   // Addresses used on earlier orders; the most recent one is filled in automatically.
   useEffect(() => {
@@ -211,16 +216,13 @@ export function CheckoutView({
         setSubmitError(data.message ?? "We couldn't place your order. Please try again.");
         return;
       }
-      // Only after the backend confirms the order do we show confirmation.
+      // Only after the backend confirms the order do we show confirmation – for online
+      // payment, that page opens Razorpay for the saved order.
       setPlaced(true);
-      sessionStorage.setItem(LAST_ORDER_KEY, JSON.stringify(data.order));
-      if (data.order.paymentRedirectUrl) {
-        window.location.assign(data.order.paymentRedirectUrl);
-        return;
-      }
+      rememberOrder(data.order, { pay: needsPayment(data.order) });
       quote.clear();
       quote.prefs.setDiscountCode(null);
-      router.push(`/checkout/confirmation?order=${encodeURIComponent(data.order.orderNumber)}`);
+      router.push(confirmationHref(data.order.orderNumber));
     } catch {
       setSubmitError("We couldn't reach the server. Please check your connection and try again.");
     } finally {
@@ -462,7 +464,7 @@ export function CheckoutView({
             </Notice>
           )}
           <button type="submit" className="az-btn az-btn-primary mt-4 w-full" disabled={pending || methods.length === 0}>
-            {pending ? "Placing order…" : testMode ? "Place test order" : "Place order"}
+            {pending ? "Placing order…" : testMode ? "Place test order" : payOnline ? `Pay ${formatPrice(quote.totals.total)}` : "Place order"}
           </button>
           <p className="mt-3 text-center text-[0.7rem] text-muted">
             By placing your order you agree to our{" "}

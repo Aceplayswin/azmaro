@@ -122,7 +122,7 @@ export function legacyEvents(o: OrderRow) {
   ];
 }
 
-export function legacyOrder(o: OrderRow, paymentRedirectUrl: string | null = null) {
+export function legacyOrder(o: OrderRow) {
   return {
     orderNumber: o.orderNumber,
     createdAt: o.createdAt.toISOString(),
@@ -153,7 +153,6 @@ export function legacyOrder(o: OrderRow, paymentRedirectUrl: string | null = nul
     paymentMethod: o.paymentMethod.toLowerCase() as Lowercase<PaymentMethod>,
     paymentStatus: PAYMENT_STATUS[o.paymentStatus] ?? "pending",
     status: o.status === "PENDING_PAYMENT" ? "awaiting_payment" : "placed",
-    paymentRedirectUrl,
     events: legacyEvents(o),
   };
 }

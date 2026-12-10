@@ -1,13 +1,13 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useSyncExternalStore } from "react";
-import { ButtonLink } from "@/components/ui/Button";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState, Notice } from "@/components/ui/States";
 import { Star8 } from "@/components/ui/Artwork";
 import type { Order } from "@/types/api";
 import { formatDateTime, formatPrice } from "@/lib/utils";
-import { LAST_ORDER_KEY } from "./CheckoutView";
+import { needsPayment, PaymentError, payForOrder, readRememberedOrder, rememberOrder, takeAutoPay } from "@/lib/payments/razorpay";
 
 const PAYMENT_LABEL: Record<Order["paymentMethod"], string> = {
   upi: "UPI",
@@ -24,16 +24,20 @@ const PAYMENT_STATUS: Record<Order["paymentStatus"], string> = {
   failed: "Payment failed",
 };
 
-const readOrder = () => sessionStorage.getItem(LAST_ORDER_KEY);
-
 export function OrderConfirmation() {
   const params = useSearchParams();
   const raw = useSyncExternalStore(
     () => () => {},
-    readOrder,
+    readRememberedOrder,
     () => null,
   );
   const orderNumber = params.get("order");
+  // Newer state of the same order, once it has been paid or re-checked.
+  const [latest, setLatest] = useState<Order | null>(null);
+  const update = useCallback((o: Order) => {
+    rememberOrder(o);
+    setLatest(o);
+  }, []);
   let order: Order | null = null;
   try {
     order = raw ? (JSON.parse(raw) as Order) : null;
@@ -55,21 +59,27 @@ export function OrderConfirmation() {
     );
   }
 
+  if (latest?.orderNumber === orderNumber) order = latest;
+  const unpaid = needsPayment(order);
+
   return (
     <div className="mx-auto max-w-3xl">
       <div className="text-center">
         <Star8 className="mx-auto size-14 text-gold" />
-        <p className="az-eyebrow mt-6">{order.demo ? "Test order received" : "Order received"}</p>
-        <h1 className="az-h1 mt-3">Thank you, {order.address.fullName.split(" ")[0]}.</h1>
+        <p className="az-eyebrow mt-6">{unpaid ? "Payment pending" : order.demo ? "Test order received" : "Order received"}</p>
+        <h1 className="az-h1 mt-3">{unpaid ? `Almost there, ${order.address.fullName.split(" ")[0]}.` : `Thank you, ${order.address.fullName.split(" ")[0]}.`}</h1>
         <p className="mt-4 text-sm text-ink-2">
           Order <span className="font-semibold text-ink">{order.orderNumber}</span> · {formatDateTime(order.createdAt)}
         </p>
       </div>
 
+      {unpaid && <PaymentPanel key={order.orderNumber} order={order} onUpdate={update} />}
+
       {order.demo && (
         <Notice tone="demo" title="Test mode" className="mt-8">
-          This is a test order. Payment and courier integrations are not connected, so no payment was taken and nothing will be
-          shipped.
+          {order.paymentStatus === "not_collected"
+            ? "This is a test order. Payment and courier integrations are not connected, so no payment was taken and nothing will be shipped."
+            : "This is a test order. Nothing will be shipped."}
         </Notice>
       )}
 
@@ -138,6 +148,73 @@ export function OrderConfirmation() {
           Continue shopping
         </ButtonLink>
       </div>
+    </div>
+  );
+}
+
+/** Pays for a saved online order with Razorpay; opens by itself when arriving from checkout. */
+function PaymentPanel({ order, onUpdate }: { order: Order; onUpdate: (o: Order) => void }) {
+  const { orderNumber } = order;
+  const [state, setState] = useState<"idle" | "paying" | "dismissed" | "confirming">("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  /** The order may already be paid (Razorpay's webhook, or another tab). */
+  const refresh = useCallback(async () => {
+    const res = await fetch("/api/orders", { cache: "no-store" }).catch(() => null);
+    const data = res?.ok ? ((await res.json()) as { orders?: Order[] }) : null;
+    const current = data?.orders?.find((o) => o.orderNumber === orderNumber);
+    if (current && !needsPayment(current)) onUpdate(current);
+  }, [orderNumber, onUpdate]);
+
+  const pay = useCallback(async () => {
+    setState("paying");
+    setError(null);
+    try {
+      const outcome = await payForOrder(orderNumber);
+      if (outcome.status === "paid") return onUpdate(outcome.order);
+      setState(outcome.status);
+    } catch (e) {
+      setState("idle");
+      setError(e instanceof PaymentError ? e.message : "We couldn't start the payment. Please try again.");
+    }
+    await refresh();
+  }, [orderNumber, onUpdate, refresh]);
+
+  useEffect(() => {
+    const start = takeAutoPay(orderNumber) ? pay : refresh;
+    void Promise.resolve().then(start);
+  }, [orderNumber, pay, refresh]);
+
+  // Razorpay took the payment: keep checking until our server has recorded it.
+  useEffect(() => {
+    if (state !== "confirming") return;
+    const timer = setInterval(() => void refresh(), 5000);
+    return () => clearInterval(timer);
+  }, [state, refresh]);
+
+  if (state === "confirming")
+    return (
+      <Notice className="mt-8" title="Confirming your payment">
+        Razorpay has received your payment and we&apos;re confirming it. Please don&apos;t pay again – this page updates by itself, and
+        the order will show as paid in your account.
+      </Notice>
+    );
+
+  return (
+    <div className="mt-8 text-center">
+      {error && (
+        <Notice tone="error" className="mb-5 text-left">
+          {error}
+        </Notice>
+      )}
+      <Button onClick={pay} disabled={state === "paying"}>
+        {state === "paying" ? "Opening Razorpay…" : `Pay ${formatPrice(order.total)}`}
+      </Button>
+      <p className="mt-3 text-xs text-muted" aria-live="polite">
+        {state === "dismissed"
+          ? "The payment wasn't completed. Your order is saved, and you can pay now or later from My orders."
+          : "UPI, cards and net banking, in Razorpay's secure window."}
+      </p>
     </div>
   );
 }

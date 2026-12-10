@@ -85,9 +85,20 @@ export interface Order {
   paymentMethod: PaymentMethod;
   paymentStatus: "not_collected" | "pending" | "cod_pending" | "paid" | "failed";
   status: "placed" | "awaiting_payment";
-  /** URL to redirect to for gateway payment, when a live gateway is configured */
-  paymentRedirectUrl?: string | null;
   events: ShipmentEvent[];
+}
+
+/** What Razorpay Checkout needs to open its payment window (POST /api/payments/start). */
+export interface RazorpayAction {
+  type: "razorpay_checkout";
+  keyId: string;
+  providerOrderId: string;
+  amountPaise: number;
+  currency: string;
+  name: string;
+  description: string;
+  prefill: { name: string; email: string; contact: string };
+  method: "UPI" | "CARD" | "NETBANKING";
 }
 
 export interface SessionUser {

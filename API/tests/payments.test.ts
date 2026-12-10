@@ -16,6 +16,7 @@ const orderByNumber = (orderNumber: string) => findRow<OrderRecord>("orders", sq
 
 const WEBHOOK_SECRET = "test_razorpay_webhook_secret";
 let counter = 0;
+let gatewayDown = false;
 const realFetch = globalThis.fetch;
 
 beforeAll(async () => {
@@ -24,6 +25,7 @@ beforeAll(async () => {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url === "https://api.razorpay.com/v1/orders") {
+      if (gatewayDown) return new Response(JSON.stringify({ error: { description: "down" } }), { status: 500 });
       const body = JSON.parse(String(init?.body));
       return new Response(JSON.stringify({ id: `order_TEST${++counter}`, status: "created", amount: body.amount }), { status: 200 });
     }
@@ -144,5 +146,65 @@ describe("payments (Razorpay adapter)", () => {
     await webhook(captured(payment.clientAction.providerOrderId, 540000), `evt_late_${order.orderNumber}`);
     const after = await orderByNumber(order.orderNumber);
     expect(after).toMatchObject({ status: "CANCELLED", paymentStatus: "REFUND_PENDING" });
+  });
+});
+
+describe("storefront payments (/api)", () => {
+  async function shopper() {
+    const agent = supertest.agent(await getApp());
+    const email = uniqueEmail("web");
+    expect((await agent.post("/api/auth/register").send({ name: "Web User", email, password: "Webuser1234" })).body.ok).toBe(true);
+    return { agent, email };
+  }
+  const place = ({ agent, email }: Awaited<ReturnType<typeof shopper>>) =>
+    agent.post("/api/orders").send({
+      email,
+      phone: "9876543210",
+      paymentMethod: "upi",
+      lines: [{ slug: "cullinan-diamond-iris", sizeMl: 150, qty: 1 }],
+      address: { fullName: "Web User", pin: "400001", addressLine: "1 Web Road", city: "Mumbai", state: "Maharashtra" },
+    });
+
+  it("offers online payment when Razorpay is configured", async () => {
+    const res = await supertest(await getApp()).get("/api/status");
+    expect(res.body.payments).toMatchObject({ configured: true, onlineAvailable: true, onlineMethods: ["UPI", "CARD", "NETBANKING"] });
+  });
+
+  it("reopens the same Razorpay order on retry, then marks it paid after verification", async () => {
+    const s = await shopper();
+    const placed = await place(s);
+    expect(placed.status).toBe(201);
+    const { orderNumber } = placed.body.order;
+    expect(placed.body.order).toMatchObject({ status: "awaiting_payment", paymentStatus: "pending" });
+    const oid = placed.body.payment.clientAction.providerOrderId;
+
+    const start = await s.agent.post("/api/payments/start").send({ orderNumber });
+    expect(start.body.payment.clientAction).toEqual(placed.body.payment.clientAction);
+
+    const result = { orderNumber, razorpay_order_id: oid, razorpay_payment_id: "pay_web123" };
+    const forged = await s.agent.post("/api/payments/verify").send({ ...result, razorpay_signature: "0".repeat(64) });
+    expect(forged.status).toBe(400);
+    expect((await orderByNumber(orderNumber)).paymentStatus).toBe("PENDING");
+
+    const signature = createHmac("sha256", "test_key_secret").update(`${oid}|pay_web123`).digest("hex");
+    const ok = await s.agent.post("/api/payments/verify").send({ ...result, razorpay_signature: signature });
+    expect(ok.body).toMatchObject({ ok: true, order: { orderNumber, status: "placed", paymentStatus: "paid" } });
+    expect((await s.agent.post("/api/payments/start").send({ orderNumber })).status).toBe(422);
+  });
+
+  it("only lets the customer who placed the order start its payment", async () => {
+    const { orderNumber } = (await place(await shopper())).body.order;
+    expect((await (await shopper()).agent.post("/api/payments/start").send({ orderNumber })).status).toBe(404);
+    expect((await supertest(await getApp()).post("/api/payments/start").send({ orderNumber })).status).toBe(401);
+  });
+
+  it("returns the saved order when the gateway is down, so it can be paid later", async () => {
+    const s = await shopper();
+    gatewayDown = true;
+    const placed = await place(s).then((r) => r).finally(() => (gatewayDown = false));
+    expect(placed.status).toBe(201);
+    expect(placed.body).toMatchObject({ payment: null, order: { status: "awaiting_payment", paymentStatus: "failed" } });
+    const start = await s.agent.post("/api/payments/start").send({ orderNumber: placed.body.order.orderNumber });
+    expect(start.body.payment.clientAction.providerOrderId).toMatch(/^order_TEST/);
   });
 });

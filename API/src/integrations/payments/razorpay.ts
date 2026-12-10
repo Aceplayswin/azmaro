@@ -54,15 +54,23 @@ export class RazorpayProvider implements PaymentProvider, WebhookCapableProvider
         notes: { orderNumber: input.orderNumber, attempt: input.idempotencyKey },
       }),
     });
+    return this.resumePayment(order.id, input);
+  }
+
+  /**
+   * Checkout details for a Razorpay order that already exists. Reopening the same order is
+   * safe: Razorpay accepts only one successful payment per order, so nobody pays twice.
+   */
+  resumePayment(providerOrderId: string, input: CreatePaymentInput): CreatePaymentResult {
     return {
-      providerOrderId: order.id,
+      providerOrderId,
       status: "PENDING",
       isTest: this.isTest,
       message: "Complete payment in the secure Razorpay window.",
       clientAction: {
         type: "razorpay_checkout",
         keyId: env.RAZORPAY_KEY_ID!,
-        providerOrderId: order.id,
+        providerOrderId,
         amountPaise: input.amountPaise,
         currency: input.currency,
         name: "AZMARO",

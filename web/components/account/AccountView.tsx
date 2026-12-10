@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Heart, LogOut, MapPin, Package, User } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState, LoadingState, Notice } from "@/components/ui/States";
+import { confirmationHref, needsPayment, rememberOrder } from "@/lib/payments/razorpay";
 import { loginHref, signOut, useSession } from "@/lib/session";
 import type { Order, OrderAddress, SessionUser } from "@/types/api";
 import { cn, formatDateTime, formatPrice } from "@/lib/utils";
@@ -181,6 +182,7 @@ const PAYMENT_LABEL: Record<Order["paymentStatus"], string> = {
 };
 
 function OrdersList({ orders }: { orders: Order[] | null }) {
+  const router = useRouter();
   const [open, setOpen] = useState<string | null>(null);
   if (!orders) return <LoadingState label="Loading orders" />;
   if (!orders.length)
@@ -277,9 +279,22 @@ function OrdersList({ orders }: { orders: Order[] | null }) {
                     </div>
                   </dl>
                 </div>
-                <Link href={`/track-order?order=${o.orderNumber}`} className="az-link mt-4 inline-block text-xs">
-                  Track this order
-                </Link>
+                <div className="mt-4 flex flex-wrap items-center gap-5">
+                  {needsPayment(o) && (
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        rememberOrder(o, { pay: true });
+                        router.push(confirmationHref(o.orderNumber));
+                      }}
+                    >
+                      Pay {formatPrice(o.total)}
+                    </Button>
+                  )}
+                  <Link href={`/track-order?order=${o.orderNumber}`} className="az-link inline-block text-xs">
+                    Track this order
+                  </Link>
+                </div>
               </div>
             )}
           </li>

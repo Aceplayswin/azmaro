@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api/client";
 import { useEffect, useSyncExternalStore } from "react";
 import type { SessionUser } from "@/types/api";
 
@@ -22,7 +23,7 @@ export function setSessionUser(user: SessionUser | null) {
 
 /** Ask the API who is signed in (deduplicated across components). */
 export function refreshSession(): Promise<void> {
-  inflight ??= fetch("/api/auth/session", { cache: "no-store" })
+  inflight ??= apiFetch("/api/auth/session", { cache: "no-store" })
     .then((r) => r.json())
     .then((d: { user: SessionUser | null }) => setSessionUser(d.user ?? null))
     .catch(() => setSessionUser(null))
@@ -33,7 +34,7 @@ export function refreshSession(): Promise<void> {
 }
 
 export async function signOut() {
-  await fetch("/api/auth/sign-out", { method: "POST" }).catch(() => undefined);
+  await apiFetch("/api/auth/sign-out", { method: "POST" }).catch(() => undefined);
   setSessionUser(null);
 }
 

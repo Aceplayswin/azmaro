@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api/client";
 import { Truck } from "lucide-react";
 import { useState } from "react";
 import { validatePin } from "@/lib/validation";
@@ -7,7 +8,7 @@ import type { ServiceabilityResult } from "@/types/api";
 import { cn, formatPrice } from "@/lib/utils";
 
 export async function checkServiceability(pin: string): Promise<ServiceabilityResult> {
-  const res = await fetch("/api/shipping/serviceability", {
+  const res = await apiFetch("/api/shipping/serviceability", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ pin }),

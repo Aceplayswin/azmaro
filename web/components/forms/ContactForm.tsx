@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api/client";
 import { useState } from "react";
 import { Notice } from "@/components/ui/States";
 import { validateEmail, validatePhone, validateRequired } from "@/lib/validation";
@@ -31,7 +32,7 @@ export function ContactForm() {
     if (Object.values(errs).some(Boolean)) return;
     setPending(true);
     try {
-      const res = await fetch("/api/contact", {
+      const res = await apiFetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(values),

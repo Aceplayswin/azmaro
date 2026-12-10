@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api/client";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -37,7 +38,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
     (async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(debouncedQuery)}&limit=8`, { signal: controller.signal });
+        const res = await apiFetch(`/api/search?q=${encodeURIComponent(debouncedQuery)}&limit=8`, { signal: controller.signal });
         if (res.ok) setData((await res.json()) as SearchResponse);
       } catch {
         /* aborted */

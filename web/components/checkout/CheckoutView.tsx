@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api/client";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -97,7 +98,7 @@ export function CheckoutView({
   // Addresses used on earlier orders; the most recent one is filled in automatically.
   useEffect(() => {
     if (!user) return;
-    fetch("/api/orders", { cache: "no-store" })
+    apiFetch("/api/orders", { cache: "no-store" })
       .then((r) => r.json())
       .then((d: { orders?: Order[] }) => {
         const orders = d.orders ?? [];
@@ -192,7 +193,7 @@ export function CheckoutView({
     }
     setPending(true);
     try {
-      const res = await fetch("/api/orders", {
+      const res = await apiFetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

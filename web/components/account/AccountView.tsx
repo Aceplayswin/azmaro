@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api/client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Heart, LogOut, MapPin, Package, User } from "lucide-react";
@@ -38,7 +39,7 @@ function Dashboard({ user }: { user: SessionUser }) {
   const { count: wishCount } = useWishlist();
 
   useEffect(() => {
-    fetch("/api/orders", { cache: "no-store" })
+    apiFetch("/api/orders", { cache: "no-store" })
       .then((r) => r.json())
       .then((d: { orders?: Order[] }) => setOrders(d.orders ?? []))
       .catch(() => setOrders([]));

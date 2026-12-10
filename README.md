@@ -57,9 +57,9 @@ Production: `npm run build && npm start` in each folder. The API compiles to `AP
 
 - **Server Components** in `web` fetch catalogue data from the API through `web/src/lib/api/server.ts`.
   Responses are cached for 60 seconds.
-- **Browser requests** (search, bag, checkout, accounts, forms) still call relative `/api/...` URLs.
-  `web/next.config.ts` rewrites them to `NEXT_PUBLIC_API_URL`, so cookies stay first-party and CORS isn't needed.
-  The API also allows direct calls from `CORS_ORIGINS`.
+- **Browser requests** (search, bag, checkout, accounts, forms) go straight to `NEXT_PUBLIC_API_URL` through
+  `apiFetch()` in `web/src/lib/api/client.ts`, which sends the sign-in and bag cookies. The site's address must be
+  listed in the API's `CORS_ORIGINS`, and both must share a parent domain (cookies are `SameSite=Lax`).
 - The web app builds and starts without the API. Content pages such as About and Contact render normally,
   and catalogue pages show a branded "temporarily unavailable" state until the API is reachable.
 - Product images are files in `web/public/images`. The API stores only their public paths, and its image

@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api/client";
 import { useState } from "react";
 import { validateEmail } from "@/lib/validation";
 import { cn } from "@/lib/utils";
@@ -20,7 +21,7 @@ export function NewsletterForm() {
     if (err) return;
     setPending(true);
     try {
-      const res = await fetch("/api/newsletter", {
+      const res = await apiFetch("/api/newsletter", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),

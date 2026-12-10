@@ -1,5 +1,6 @@
 "use client";
 
+import { API_URL } from "@/lib/config";
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { PageTitle, Pager, TableMessage } from "@/components/Pager";
@@ -22,7 +23,7 @@ export default function NewsletterPage() {
 
   async function exportCsv() {
     setError(null);
-    const res = await fetch(`/api/v1/admin/newsletter-subscribers?format=csv${filters.status ? `&status=${filters.status}` : ""}`, { credentials: "include" });
+    const res = await fetch(`${API_URL}/api/v1/admin/newsletter-subscribers?format=csv${filters.status ? `&status=${filters.status}` : ""}`, { credentials: "include" });
     if (!res.ok) return setError("Export failed.");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(await res.blob());

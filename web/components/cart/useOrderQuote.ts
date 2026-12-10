@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api/client";
 import { useEffect, useMemo, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { useCheckoutPrefs } from "@/lib/cart/checkout-prefs";
@@ -34,7 +35,7 @@ export function useOrderQuote(products: ProductSummary[]) {
     const code = prefs.discountCode;
     if (!code || !purchasable.length) return;
     let cancelled = false;
-    fetch("/api/discount", {
+    apiFetch("/api/discount", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code, lines: purchasable.map(({ slug, sizeMl, qty }) => ({ slug, sizeMl, qty })) }),
@@ -55,7 +56,7 @@ export function useOrderQuote(products: ProductSummary[]) {
     const pin = prefs.pin;
     if (!pin || !purchasable.length) return;
     let cancelled = false;
-    fetch("/api/shipping/serviceability", {
+    apiFetch("/api/shipping/serviceability", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pin, subtotal }),

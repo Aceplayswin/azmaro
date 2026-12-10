@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api/client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -53,7 +54,7 @@ export function AuthView({ mode }: { mode: AuthMode }) {
     const url = mode === "sign-in" ? "/api/auth/sign-in" : mode === "register" ? "/api/auth/register" : "/api/auth/reset";
     const body = mode === "register" ? { name: values.name, email: values.email, password: values.password } : { email: values.email, password: values.password };
     try {
-      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res = await apiFetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = (await res.json().catch(() => ({}))) as { user?: SessionUser; message?: string };
       if (!res.ok) return setMessage({ tone: "error", text: data.message ?? "Something went wrong. Please try again." });
       if (mode === "reset") return setMessage({ tone: "success", text: data.message ?? "If an account exists for that email, a reset link has been sent." });

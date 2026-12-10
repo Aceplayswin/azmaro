@@ -108,7 +108,8 @@ npm run typecheck · npm run lint · npm test
 npm run docs:openapi      # regenerate docs/openapi.json
 ```
 
-The web app (`../web`) proxies `/api/*` to `NEXT_PUBLIC_API_URL` (default `http://localhost:4000`), so run both.
+The web app (`../web`) calls the API at `NEXT_PUBLIC_API_URL` (default `http://localhost:4000`), so run both.
+Browsers call it directly, so `CORS_ORIGINS` must list the storefront and admin panel addresses.
 
 ## Catalogue data rules
 

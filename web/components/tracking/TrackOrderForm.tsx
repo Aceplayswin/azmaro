@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api/client";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Field } from "@/components/forms/Field";
@@ -37,7 +38,7 @@ export function TrackOrderForm() {
     if (errs.order || errs.contact) return;
     setPending(true);
     try {
-      const res = await fetch("/api/orders/track", {
+      const res = await apiFetch("/api/orders/track", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderNumber, contact }),

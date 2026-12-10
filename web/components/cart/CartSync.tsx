@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api/client";
 import { useEffect, useRef } from "react";
 import { useCart } from "@/lib/cart";
 import { useSession } from "@/lib/session";
@@ -30,7 +31,7 @@ export function CartSync() {
     }
     const t = setTimeout(() => {
       last.current = key;
-      fetch("/api/cart/sync", {
+      apiFetch("/api/cart/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lines: JSON.parse(payload) }),

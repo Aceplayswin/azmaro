@@ -1,14 +1,12 @@
 import "server-only";
+import { API_URL } from "@/config/api";
 import type { BrandWithCount, Product, ProductSummary } from "@/types/catalogue";
 import type { IntegrationStatus } from "@/types/api";
 
 /**
  * Server-side client for the AZMARO API (used by Server Components, sitemap, etc.).
- * Browser code calls relative `/api/*` URLs instead – next.config.ts proxies those
- * to the same backend, so cookies stay first-party and no CORS is needed.
+ * Browser code uses apiFetch() from ./client instead.
  */
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
-
 /** Catalogue responses are cached briefly in production; a pricing/image import shows up within a minute. */
 const REVALIDATE_SECONDS = 60;
 

@@ -1,3 +1,4 @@
+import { apiFetch } from "@/lib/api/client";
 import type { Order, RazorpayAction } from "@/types/api";
 
 /**
@@ -45,11 +46,11 @@ export function loadRazorpay(): Promise<RazorpayConstructor> {
 /** An error whose message can be shown to the customer. */
 export class PaymentError extends Error {}
 
-async function post<T>(path: string, body: object): Promise<T> {
+async function post<T>(path: `/api/${string}`, body: object): Promise<T> {
   let res: Response;
   let data: (T & { ok?: boolean; message?: string }) | null;
   try {
-    res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    res = await apiFetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     data = (await res.json()) as T & { ok?: boolean; message?: string };
   } catch {
     throw new PaymentError("We couldn't reach the server. Please check your connection and try again.");

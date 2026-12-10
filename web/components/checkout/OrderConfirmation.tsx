@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api/client";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -160,7 +161,7 @@ function PaymentPanel({ order, onUpdate }: { order: Order; onUpdate: (o: Order) 
 
   /** The order may already be paid (Razorpay's webhook, or another tab). */
   const refresh = useCallback(async () => {
-    const res = await fetch("/api/orders", { cache: "no-store" }).catch(() => null);
+    const res = await apiFetch("/api/orders", { cache: "no-store" }).catch(() => null);
     const data = res?.ok ? ((await res.json()) as { orders?: Order[] }) : null;
     const current = data?.orders?.find((o) => o.orderNumber === orderNumber);
     if (current && !needsPayment(current)) onUpdate(current);

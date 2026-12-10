@@ -1,7 +1,7 @@
-import { STOREFRONT_URL } from "@/lib/config";
+import { API_URL, STOREFRONT_URL } from "@/lib/config";
 
 /**
- * Browser client for the AZMARO API (/api/v1, proxied by next.config.ts).
+ * Browser client for the AZMARO API (/api/v1 on the API's own domain).
  * Auth uses the API's HTTP-only cookies; every write sends the CSRF token.
  */
 
@@ -44,7 +44,7 @@ export class ApiError extends Error {
 let csrf: Promise<string> | null = null;
 
 function csrfToken(): Promise<string> {
-  csrf ??= fetch("/api/v1/auth/csrf", { credentials: "include" })
+  csrf ??= fetch(`${API_URL}/api/v1/auth/csrf`, { credentials: "include" })
     .then((r) => r.json())
     .then((j: Envelope<{ csrfToken: string }>) => j.data.csrfToken)
     .catch((e) => {
@@ -80,13 +80,13 @@ export async function api<T>(path: string, opts: RequestOptions = {}, retried = 
 
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined && v !== null && v !== "") qs.set(k, String(v));
-  const url = `/api/v1${path}${qs.size ? `?${qs}` : ""}`;
+  const url = `${API_URL}/api/v1${path}${qs.size ? `?${qs}` : ""}`;
 
   let res: Response;
   try {
     res = await fetch(url, { method, headers, body, credentials: "include" });
   } catch {
-    throw new ApiError(0, "NETWORK_ERROR", "Can't reach the AZMARO API. Is it running on port 4000?");
+    throw new ApiError(0, "NETWORK_ERROR", `Can't reach the AZMARO API at ${API_URL}.`);
   }
   const json = (await res.json().catch(() => null)) as Envelope<T> | null;
 

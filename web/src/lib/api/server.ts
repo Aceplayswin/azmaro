@@ -7,7 +7,7 @@ import type { IntegrationStatus } from "@/types/api";
  * Browser code calls relative `/api/*` URLs instead – next.config.ts proxies those
  * to the same backend, so cookies stay first-party and no CORS is needed.
  */
-export const API_URL = (process.env.API_URL ?? "http://localhost:4000").replace(/\/$/, "");
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
 
 /** Catalogue responses are cached briefly in production; a pricing/image import shows up within a minute. */
 const REVALIDATE_SECONDS = 60;

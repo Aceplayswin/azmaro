@@ -1,21 +1,32 @@
 /**
  * Central, editable site configuration.
  *
- * Contact details are read from environment variables so that real numbers and
- * addresses are never hard-coded. Anything left empty is hidden or shown as
- * "to be confirmed" in the UI – never replaced with an invented value.
+ * Fill in the contact details below once confirmed. Anything left null is hidden or
+ * shown as "to be confirmed" in the UI – never replaced with an invented value.
  */
 
-const clean = (value: string | undefined): string | null => (value && value.trim() ? value.trim() : null);
+interface ContactDetails {
+  /** International format, digits only, without "+", e.g. 9198XXXXXXXX */
+  whatsapp: string | null;
+  email: string | null;
+  phone: string | null;
+  instagram: string | null;
+}
 
-// NEXT_PUBLIC_* values must be referenced literally so Next.js can inline them in client bundles.
+const contact: ContactDetails = {
+  whatsapp: null,
+  email: null,
+  phone: null,
+  instagram: null,
+};
 
 export const siteConfig = {
   name: "AZMARO",
   tagline: "The House of Fragrances",
   description:
     "Authentic Middle Eastern fragrances, thoughtfully curated and delivered across India.",
-  url: clean(process.env.NEXT_PUBLIC_SITE_URL) ?? "http://localhost:3000",
+  /** Public site URL (canonical links, sitemap, Open Graph). */
+  url: process.env.NODE_ENV === "production" ? "https://azmaroperfumes.in" : "http://localhost:3000",
   locale: "en_IN",
   currency: "INR",
 
@@ -38,13 +49,7 @@ export const siteConfig = {
     { id: "support", label: "Personal support", enabled: true },
   ],
 
-  contact: {
-    /** E.164 digits without "+", e.g. 9198XXXXXXXX */
-    whatsapp: clean(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER),
-    email: clean(process.env.NEXT_PUBLIC_SUPPORT_EMAIL),
-    phone: clean(process.env.NEXT_PUBLIC_SUPPORT_PHONE),
-    instagram: clean(process.env.NEXT_PUBLIC_INSTAGRAM_URL),
-  },
+  contact,
 
   // Featured products / brands are merchandising data owned by the API (API/config/merchandising.ts).
 

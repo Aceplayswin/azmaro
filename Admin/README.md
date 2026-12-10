@@ -3,7 +3,7 @@
 Admin panel for the AZMARO store: products (details, scent notes, collections, visibility),
 sizes with selling price / MRP / stock, product photos, and brands.
 
-It is a small Next.js app that talks to the AZMARO API through a same-origin proxy (`/api/*` → `API_URL`),
+It is a small Next.js app that talks to the AZMARO API through a same-origin proxy (`/api/*` → `NEXT_PUBLIC_API_URL`),
 using the API's admin endpoints and its cookie sign-in. Only accounts with admin access can use it.
 
 ## Admin login (local development only)
@@ -33,7 +33,7 @@ npm run dev                            # http://localhost:3001
 ```
 
 `../API/.env` must list the panel in `CORS_ORIGINS` (default: `http://localhost:3000,http://localhost:3001`).
-Optional settings: copy `.env.example` to `.env.local` (`API_URL`, `NEXT_PUBLIC_STOREFRONT_URL`).
+Optional settings: copy `.env.example` to `.env` (`NEXT_PUBLIC_API_URL`). The storefront URL is in `src/lib/config.ts`.
 
 ## Making a product orderable
 

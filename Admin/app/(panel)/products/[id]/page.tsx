@@ -9,6 +9,7 @@ import { ProductForm, toFormValues, toPayload, type ProductFormValues } from "@/
 import { NoticeBar, Section, type Notice } from "@/components/ui";
 import { VariantsEditor } from "@/components/VariantsEditor";
 import { api, ApiError, errorMessage } from "@/lib/api";
+import { STOREFRONT_URL } from "@/lib/config";
 import type { Product } from "@/lib/types";
 import { useCatalogueOptions } from "@/lib/useCatalogueOptions";
 
@@ -79,7 +80,6 @@ export default function EditProductPage() {
   if (loadError) return <p className="text-danger">{loadError}</p>;
   if (!product || !values) return <p className="text-muted">Loading…</p>;
 
-  const storefront = process.env.NEXT_PUBLIC_STOREFRONT_URL ?? "http://localhost:3000";
   const dirty = JSON.stringify(values) !== JSON.stringify(toFormValues(product));
   const purchasable = product.variants.some((v) => v.isPurchasable);
 
@@ -94,7 +94,7 @@ export default function EditProductPage() {
             <span className={`badge ${product.isPublished ? "badge-ok" : ""}`}>{product.isPublished ? "Published" : "Hidden"}</span>
             <span className={`badge ${purchasable ? "badge-ok" : "badge-warn"}`}>{purchasable ? "Can be ordered" : "Not orderable – add a price"}</span>
             {product.isPublished && (
-              <a href={`${storefront}/products/${product.slug}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink">
+              <a href={`${STOREFRONT_URL}/products/${product.slug}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink">
                 View on store <ExternalLink size={12} />
               </a>
             )}

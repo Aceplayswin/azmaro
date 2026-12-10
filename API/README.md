@@ -108,7 +108,7 @@ npm run typecheck · npm run lint · npm test
 npm run docs:openapi      # regenerate docs/openapi.json
 ```
 
-The web app (`../web`) proxies `/api/*` to `API_URL` (default `http://localhost:4000`), so run both.
+The web app (`../web`) proxies `/api/*` to `NEXT_PUBLIC_API_URL` (default `http://localhost:4000`), so run both.
 
 ## Catalogue data rules
 

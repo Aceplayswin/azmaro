@@ -47,7 +47,7 @@ npm run dev                   # http://localhost:4000/api/v1/health · docs: /ap
 # 2 – frontend
 cd web
 npm install
-cp .env.example .env.local    # optional – API_URL defaults to http://localhost:4000
+cp .env.example .env          # optional – NEXT_PUBLIC_API_URL defaults to http://localhost:4000
 npm run dev                   # http://localhost:3000
 ```
 
@@ -58,7 +58,7 @@ Production: `npm run build && npm start` in each folder. The API compiles to `AP
 - **Server Components** in `web` fetch catalogue data from the API through `web/src/lib/api/server.ts`.
   Responses are cached for 60 seconds.
 - **Browser requests** (search, bag, checkout, accounts, forms) still call relative `/api/...` URLs.
-  `web/next.config.ts` rewrites them to `API_URL`, so cookies stay first-party and CORS isn't needed.
+  `web/next.config.ts` rewrites them to `NEXT_PUBLIC_API_URL`, so cookies stay first-party and CORS isn't needed.
   The API also allows direct calls from `CORS_ORIGINS`.
 - The web app builds and starts without the API. Content pages such as About and Contact render normally,
   and catalogue pages show a branded "temporarily unavailable" state until the API is reachable.
@@ -139,7 +139,7 @@ or stored by AZMARO.
 
 ## Content awaiting approval
 
-- Contact details: WhatsApp, email, phone, Instagram (`NEXT_PUBLIC_*` in `web/.env.local`)
+- Contact details: WhatsApp, email, phone, Instagram (`contact` in `web/src/config/site.ts`)
 - Founder brand story (`web/src/data/content.ts → about.story`)
 - Shipping, returns, privacy and terms policies (`content.policies`)
 - Brand descriptions and artwork (admin API: `/api/v1/admin/brands`)

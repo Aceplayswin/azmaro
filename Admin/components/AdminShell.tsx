@@ -20,6 +20,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { STOREFRONT_URL } from "@/lib/config";
 import type { User } from "@/lib/types";
 
 const UserContext = createContext<User | null>(null);
@@ -189,7 +190,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </div>
     );
 
-  const storefront = process.env.NEXT_PUBLIC_STOREFRONT_URL ?? "http://localhost:3000";
   return (
     <UserContext.Provider value={user}>
       <div className="min-h-dvh md:flex">
@@ -213,7 +213,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
           <Sidebar pathname={pathname} onNavigate={() => setMenuOpen(false)} />
           <div className="border-t border-line-soft p-3">
-            <a href={storefront} target="_blank" rel="noreferrer" className="mb-2 flex items-center gap-2.5 rounded px-2.5 py-1.5 font-medium text-ink-2 hover:bg-elevated hover:text-ink">
+            <a href={STOREFRONT_URL} target="_blank" rel="noreferrer" className="mb-2 flex items-center gap-2.5 rounded px-2.5 py-1.5 font-medium text-ink-2 hover:bg-elevated hover:text-ink">
               <Store size={16} /> View store
             </a>
             <p className="truncate px-2.5 text-xs text-ink-2">{user?.name}</p>

@@ -1,3 +1,5 @@
+import { STOREFRONT_URL } from "@/lib/config";
+
 /**
  * Browser client for the AZMARO API (/api/v1, proxied by next.config.ts).
  * Auth uses the API's HTTP-only cookies; every write sends the CSRF token.
@@ -106,8 +108,7 @@ export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : "S
 /** Absolute URL for a product photo (relative paths live in the storefront's /public folder). */
 export function imageSrc(url: string) {
   if (/^https?:\/\//.test(url)) return url;
-  const base = (process.env.NEXT_PUBLIC_STOREFRONT_URL ?? "http://localhost:3000").replace(/\/$/, "");
-  return `${base}${url}`;
+  return `${STOREFRONT_URL}${url}`;
 }
 
 export const formatInr = (v: number | null | undefined) =>

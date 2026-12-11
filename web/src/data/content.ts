@@ -1,28 +1,27 @@
-/**
- * Editable brand copy. Anything set to `null` is awaiting founder approval and
- * is not rendered on the public site (a placeholder shows in development only).
- * Do not add heritage, sourcing partnerships, certifications or guarantees here
- * unless AZMARO has approved and can substantiate them.
- */
+/** Editable storefront copy supplied by AZMARO. */
 export const content = {
   about: {
-    headline: "A more personal way to discover fragrance.",
-    /** Founder-approved brand story paragraphs. */
-    story: null as string[] | null,
-    /** Neutral summary shown until the founder story is supplied – factual scope only. */
-    fallbackSummary:
-      "AZMARO brings together a focused collection of Middle Eastern fragrance houses for customers across India, presented with clear product information so every choice is an informed one.",
-    principles: [
-      { title: "Authenticity", body: "Genuine products, sourced through trusted channels." },
-      { title: "Curation", body: "A focused selection of Middle Eastern fragrance houses." },
-      { title: "Service", body: "Clear information, tracked delivery and real support." },
+    headline: "Discover Your Signature. Experience AZMARO.",
+    story: [
+      "At AZMARO, we believe a fragrance is more than just a scent — it’s an expression of personality, identity and individuality.",
+      "AZMARO is an online perfume destination bringing together a carefully selected collection of fragrances from renowned international perfume houses and emerging fragrance brands.",
+      "Our vision is to make discovering and experiencing exceptional fragrances simple, accessible and enjoyable. From distinctive Arabic fragrances to sophisticated contemporary scents, we aim to bring a world of fragrance closer to you.",
     ],
+    vision:
+      "To become a trusted destination for fragrance enthusiasts by offering an exceptional selection of perfumes, a seamless shopping experience and customer-focused service.",
+    offers: [
+      { title: "Curated Fragrance Collection", body: "Explore perfumes from established international brands and distinctive fragrance houses." },
+      { title: "Authenticity", body: "We are committed to sourcing genuine products through our supply channels." },
+      { title: "Premium Experience", body: "Enjoy a convenient and refined online shopping experience." },
+      { title: "Customer First", body: "We value transparency, reliability and customer satisfaction at every step." },
+    ],
+    philosophy:
+      "We believe everyone deserves a fragrance that reflects who they are. Whether you prefer bold and captivating notes, fresh everyday fragrances or timeless luxury scents, AZMARO brings you choices to express your individuality.",
+    commitment:
+      "At AZMARO, our commitment goes beyond selling perfumes. We strive to build lasting relationships with our customers through quality products, transparent service and a passion for fragrances.",
+    signature: "AZMARO — Discover Your Signature. Experience AZMARO.",
   },
   policies: {
-    /** Approved policy text (markdown-free paragraphs). Null = awaiting approval. */
-    shipping: null as string[] | null,
-    returns: null as string[] | null,
     privacy: null as string[] | null,
-    terms: null as string[] | null,
   },
 };

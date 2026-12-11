@@ -1,70 +1,81 @@
 import { EditorialArtwork } from "@/components/ui/Artwork";
 import { ButtonLink } from "@/components/ui/Button";
 import { SectionHeading } from "@/components/ui/SectionHeading";
-import { Notice } from "@/components/ui/States";
 import { content } from "@/data/content";
 import { EDITORIAL_IMAGES } from "@/data/editorial-images";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
   title: "About AZMARO",
-  description: "AZMARO curates authentic Middle Eastern fragrances for customers across India.",
+  description: "Discover AZMARO’s vision and curated collection of perfumes from international fragrance houses and emerging brands.",
   path: "/about",
 });
 
 export default function AboutPage() {
   const { about } = content;
   return (
-    <>
-      <div className="az-container pt-6">
-        <EditorialArtwork
-          slot="Brand story image · real campaign, sourcing or packaging photography"
-          motif="wordmark"
-          images={[...EDITORIAL_IMAGES.aboutStory]}
-          sizes="(min-width: 640px) 25vw, 50vw"
-          priority
-          className="h-56 border border-line-soft sm:h-72 lg:h-96"
-        />
-      </div>
+    <div className="az-container pt-6">
+      <EditorialArtwork
+        slot="Brand story image · real campaign, sourcing or packaging photography"
+        motif="wordmark"
+        images={[...EDITORIAL_IMAGES.aboutStory]}
+        sizes="(min-width: 640px) 25vw, 50vw"
+        priority
+        className="h-56 border border-line-soft sm:h-72 lg:h-96"
+      />
 
-      <section className="az-container grid gap-10 pt-14 sm:pt-20 lg:grid-cols-[1.1fr_1fr] lg:gap-16" aria-labelledby="about-title">
-        <div className="flex flex-col justify-center">
-          <p className="az-eyebrow">About AZMARO</p>
-          <h1 id="about-title" className="az-h1 mt-5">
-            {about.headline}
-          </h1>
-          <div className="mt-6 space-y-4 text-[0.95rem] leading-relaxed text-ink-2">
-            {about.story ? about.story.map((p) => <p key={p.slice(0, 24)}>{p}</p>) : <p>{about.fallbackSummary}</p>}
-          </div>
-          {!about.story && process.env.NODE_ENV === "development" && (
-            <Notice tone="demo" className="mt-6" title="Content placeholder">
-              Add the founder-approved brand story in src/data/content.ts (about.story).
-            </Notice>
-          )}
-          <div className="mt-8 flex flex-wrap gap-3">
-            <ButtonLink href="/middle-eastern">Explore the collection</ButtonLink>
-            <ButtonLink href="/contact" variant="secondary">
-              Talk to us
-            </ButtonLink>
-          </div>
+      <header className="mx-auto max-w-3xl pt-14 sm:pt-20">
+        <p className="az-eyebrow">About AZMARO</p>
+        <h1 className="az-h1 mt-5">{about.headline}</h1>
+        <div className="mt-6 space-y-4 text-base leading-relaxed text-ink-2">
+          {about.story.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
         </div>
-        <EditorialArtwork slot="Editorial image · real packaging / material / store photography" motif="arch" images={[EDITORIAL_IMAGES.aboutEditorial]} sizes="(min-width: 1024px) 45vw, 100vw" className="min-h-72 border border-line-soft lg:min-h-[28rem]" />
+      </header>
+
+      <section className="mt-14 grid overflow-hidden border border-line-soft bg-card lg:grid-cols-2" aria-labelledby="vision-title">
+        <div className="self-center p-7 sm:p-12">
+          <SectionHeading id="vision-title" title="Our Vision" />
+          <p className="max-w-prose text-base leading-relaxed text-ink-2">{about.vision}</p>
+        </div>
+        <EditorialArtwork
+          slot="Editorial image · real packaging / material / store photography"
+          motif="arch"
+          images={[EDITORIAL_IMAGES.aboutEditorial]}
+          sizes="(min-width: 1024px) 45vw, 100vw"
+          className="min-h-64 lg:min-h-80"
+        />
       </section>
 
-      <section className="az-container pt-20" aria-labelledby="principles-title">
-        <SectionHeading id="principles-title" eyebrow="What we stand for" title="Our principles" />
-        <ol className="grid gap-4 md:grid-cols-3">
-          {about.principles.map((p, i) => (
-            <li key={p.title} className="az-panel flex gap-5 p-7">
-              <span className="font-serif text-2xl text-gold">0{i + 1}</span>
-              <div>
-                <h3 className="font-sans text-[0.7rem] font-bold tracking-[0.22em] text-gold-light uppercase">{p.title}</h3>
-                <p className="mt-3 text-sm leading-relaxed text-ink-2">{p.body}</p>
-              </div>
+      <section className="pt-14 sm:pt-20" aria-labelledby="offer-title">
+        <SectionHeading id="offer-title" title="What We Offer" />
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {about.offers.map((offer) => (
+            <li key={offer.title} className="az-panel p-6">
+              <h3 className="text-2xl text-gold-light">{offer.title}</h3>
+              <p className="mt-3 text-base leading-relaxed text-ink-2">{offer.body}</p>
             </li>
           ))}
-        </ol>
+        </ul>
       </section>
-    </>
+
+      <div className="grid gap-10 pt-14 sm:pt-20 lg:grid-cols-2 lg:gap-16">
+        <section aria-labelledby="philosophy-title">
+          <SectionHeading id="philosophy-title" title="Our Philosophy" />
+          <p className="max-w-prose text-base leading-relaxed text-ink-2">{about.philosophy}</p>
+        </section>
+        <section aria-labelledby="commitment-title">
+          <SectionHeading id="commitment-title" title="Our Commitment" />
+          <p className="max-w-prose text-base leading-relaxed text-ink-2">{about.commitment}</p>
+        </section>
+      </div>
+
+      <div className="mt-12 border-t border-line-soft pt-10 text-center">
+        <p className="font-serif text-2xl text-gold-light">{about.signature}</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <ButtonLink href="/shop">Explore the collection</ButtonLink>
+          <ButtonLink href="/contact" variant="secondary">Talk to us</ButtonLink>
+        </div>
+      </div>
+    </div>
   );
 }

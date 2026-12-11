@@ -88,7 +88,9 @@ export function ProductInfo({ product }: { product: Product }) {
                 checkout.
               </p>
               <p>
-                Our full shipping and returns policy is being finalised. For any question about this fragrance or an order,{" "}
+                Read our <Link href="/terms#shipping-delivery" className="text-gold underline underline-offset-4">shipping terms</Link>{" "}
+                and <Link href="/terms#returns-exchanges" className="text-gold underline underline-offset-4">returns policy</Link>.
+                For any question about this fragrance or an order,{" "}
                 <Link href="/contact" className="text-gold underline-offset-4 hover:underline">
                   contact our team
                 </Link>

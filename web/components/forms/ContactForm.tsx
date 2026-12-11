@@ -48,7 +48,7 @@ export function ContactForm() {
   };
 
   return (
-    <form onSubmit={submit} noValidate className="az-panel p-6 sm:p-8" aria-labelledby="contact-form-title">
+    <form id="contact-form" onSubmit={submit} noValidate className="az-panel p-6 sm:p-8" aria-labelledby="contact-form-title">
       <h2 id="contact-form-title" className="font-serif text-3xl">
         Send us a message
       </h2>

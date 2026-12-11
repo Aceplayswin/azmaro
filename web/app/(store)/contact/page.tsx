@@ -5,7 +5,6 @@ import { Accordion } from "@/components/ui/Accordion";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { siteConfig, whatsappHref } from "@/config/site";
-import { content } from "@/data/content";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
@@ -13,18 +12,6 @@ export const metadata = pageMetadata({
   description: "Get in touch with AZMARO about a fragrance, an order or delivery. Shipping, returns, payments and FAQs.",
   path: "/contact",
 });
-
-function PolicyText({ paragraphs, pending }: { paragraphs: string[] | null; pending: string }) {
-  return paragraphs ? (
-    <div className="space-y-3">
-      {paragraphs.map((p) => (
-        <p key={p.slice(0, 30)}>{p}</p>
-      ))}
-    </div>
-  ) : (
-    <p>{pending}</p>
-  );
-}
 
 export default function ContactPage() {
   const { whatsapp, email, phone } = siteConfig.contact;
@@ -76,20 +63,23 @@ export default function ContactPage() {
       id: "shipping",
       title: "Shipping and delivery",
       content: (
-        <PolicyText
-          paragraphs={content.policies.shipping}
-          pending="We deliver across India. Serviceability, delivery charges and estimated timelines for your PIN code are confirmed by our courier partner at checkout. Our full shipping policy will be published here before launch."
-        />
+        <p>
+          We deliver to serviceable locations across India. See our{" "}
+          <Link href="/terms#shipping-delivery" className="text-gold underline underline-offset-4">shipping and delivery terms</Link>{" "}
+          for charges, delivery estimates and tracking.
+        </p>
       ),
     },
     {
       id: "returns",
       title: "Returns and refunds",
       content: (
-        <PolicyText
-          paragraphs={content.policies.returns}
-          pending="Our returns and refunds policy is being finalised and will be published here before launch. If you have a question about an order, please contact our team."
-        />
+        <p>
+          For an issue with your delivery, review the{" "}
+          <Link href="/terms#returns-exchanges" className="text-gold underline underline-offset-4">returns and exchanges policy</Link>,{" "}
+          <Link href="/terms#unboxing-video-requirement" className="text-gold underline underline-offset-4">unboxing video requirement</Link>{" "}
+          and <Link href="/terms#refund-policy" className="text-gold underline underline-offset-4">refund policy</Link>.
+        </p>
       ),
     },
     {

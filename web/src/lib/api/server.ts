@@ -72,8 +72,13 @@ export interface PublicConfig {
   social?: Partial<Record<"instagramUrl" | "facebookUrl" | "youtubeUrl" | "xUrl" | "pinterestUrl" | "linkedinUrl", string | null>>;
 }
 
+/**
+ * Fetched fresh (not through the 60 s catalogue cache) so a logo, contact or social
+ * change saved in the admin panel shows on the next page load. getSiteSettings()
+ * dedupes it to one small request per page render.
+ */
 export async function getPublicConfig(): Promise<PublicConfig> {
-  return (await get<{ data: PublicConfig }>("/v1/config/public"))!.data;
+  return (await get<{ data: PublicConfig }>("/v1/config/public", { fresh: true }))!.data;
 }
 
 /** Which integrations are live – always fetched fresh so test-mode labels are accurate. */

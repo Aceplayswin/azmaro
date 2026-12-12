@@ -4,6 +4,8 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
+import { BrandMark } from "./BrandMark";
+import { useSiteSettings } from "./SiteSettingsProvider";
 
 export function StoreFrame({ navigation, footer, children }: { navigation: ReactNode; footer: ReactNode; children: ReactNode }) {
   const pathname = usePathname();
@@ -27,11 +29,12 @@ function AuthFrame({ storefront, children }: { storefront: ReactNode; children: 
 }
 
 function CheckoutFrame({ children }: { children: ReactNode }) {
+  const { logoUrl } = useSiteSettings();
   return (
     <div className="az-checkout flex min-h-dvh flex-col">
       <header className="border-b border-line-soft">
         <div className="az-container flex h-16 max-w-6xl items-center justify-between sm:h-20">
-          <Link href="/" aria-label="AZMARO home" className="az-wordmark text-2xl sm:text-3xl">Azmaro</Link>
+          <BrandMark href="/" logoUrl={logoUrl} wordmarkClassName="text-2xl sm:text-3xl" logoClassName="h-8 max-w-44 sm:h-10 sm:max-w-56" />
           <Link href="/bag" className="inline-flex min-h-11 items-center gap-2 text-sm text-ink-2 hover:text-gold-light">
             <ArrowLeft className="size-4" aria-hidden /> Back to bag
           </Link>

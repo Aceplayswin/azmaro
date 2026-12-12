@@ -1,12 +1,18 @@
+import { randomBytes } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { z } from "zod";
 import { env, integrations } from "../../config/env";
 import { paymentIntegrationStatus } from "../../integrations/payments";
 import { shippingIntegrationStatus } from "../../integrations/shipping";
 import { db, limitOffset, raw, sql, where, type AuditLogRow, type OrderRecord, type Sql } from "../../db";
 import { moduleRouter } from "../../routes/router";
+import { readBody } from "../../utils/body";
+import { unprocessable } from "../../utils/errors";
+import { imageExtension } from "../../utils/images";
 import { toAmount, type Decimal } from "../../utils/money";
 import { buildMeta, paginationQuery, toSkipTake } from "../../utils/pagination";
-import { ok, paginated } from "../../utils/response";
+import { created, ok, paginated } from "../../utils/response";
 import { getSetting, settingSchemas, updateSetting, type SettingKey } from "../settings/settings.service";
 import { audit } from "./audit";
 
@@ -84,15 +90,40 @@ r.get("/dashboard", { summary: "Dashboard statistics", auth: "admin", permission
 
 const KEYS = Object.keys(settingSchemas) as SettingKey[];
 
-r.get("/settings", { summary: "Business settings (shipping charges, COD rules, cancellation policy, support contacts)", auth: "admin", permission: "settings:read" }, async (_req, res) => {
+r.get("/settings", { summary: "Business settings (shipping charges, COD rules, cancellation policy, support contacts, logo, social links)", auth: "admin", permission: "settings:read" }, async (_req, res) => {
   const entries = await Promise.all(KEYS.map(async (k) => [k, await getSetting(k)] as const));
   return ok(res, Object.fromEntries(entries));
 });
 
 const settingKeyParam = z.enum(KEYS as [SettingKey, ...SettingKey[]]);
 
+const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+
+r.post("/settings/branding/logo", {
+  summary: "Upload the store logo (raw PNG / JPEG / WebP / AVIF body, max 2 MB)",
+  description:
+    "Send the file bytes as the request body with its image Content-Type. The file is saved to the storefront's public/images/brand folder and becomes branding.logoUrl. Remove the logo with PUT /admin/settings/branding { logoUrl: null }.",
+  auth: "admin",
+  permission: "settings:write",
+  successStatus: 201,
+}, async (req, res) => {
+  const body = await readBody(req, MAX_LOGO_BYTES, `The logo must be ${MAX_LOGO_BYTES / 1024 / 1024} MB or smaller.`);
+  const ext = imageExtension(body);
+  if (!ext) throw unprocessable("Upload a PNG, JPEG, WebP or AVIF image.", undefined, "UNSUPPORTED_IMAGE");
+
+  // A new name for every upload, so browsers and the CDN never show a cached old logo.
+  const fileName = `logo-${randomBytes(6).toString("hex")}.${ext}`;
+  const dir = path.resolve(env.WEB_PUBLIC_DIR, "images", "brand");
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, fileName), body);
+
+  const value = await updateSetting("branding", { logoUrl: `/images/brand/${fileName}` }, req.auth!.userId);
+  await audit(req, "settings.logo_upload", "setting", "branding", { bytes: body.length });
+  return created(res, value, "Logo uploaded.");
+});
+
 r.put("/settings/:key", {
-  summary: "Update one settings group (shipping | payments | orders | support)",
+  summary: "Update one settings group (shipping | payments | orders | support | branding | social)",
   description: "Partial updates are merged and validated. Secrets (API keys) are NOT settings – they live in environment variables.",
   auth: "admin",
   permission: "settings:write",

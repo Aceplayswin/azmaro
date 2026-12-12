@@ -86,14 +86,16 @@ faqsRoutes.get("/", { summary: "Published FAQs" }, async (_req, res) => {
 export const configRoutes = moduleRouter("/config", "Support");
 configRoutes.get(
   "/public",
-  { summary: "Public storefront configuration (support contacts incl. WhatsApp, integration status)" },
+  { summary: "Public storefront configuration (support contacts incl. WhatsApp, logo, social links, integration status)" },
   async (_req, res) => {
-    const support = await getSetting("support");
+    const [support, branding, social] = await Promise.all([getSetting("support"), getSetting("branding"), getSetting("social")]);
     return ok(res, {
       support: {
         ...support,
         whatsappUrl: support.whatsappNumber ? `https://wa.me/${support.whatsappNumber}` : null,
       },
+      branding,
+      social,
       integrations: {
         mode: env.INTEGRATION_MODE,
         payments: paymentIntegrationStatus().provider,

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
-import { siteConfig } from "@/config/site";
 import { pageMetadata } from "@/lib/seo";
+import { getSiteSettings } from "@/lib/site-settings";
 
 export const metadata = pageMetadata({
   title: "Terms & Conditions",
@@ -9,8 +9,8 @@ export const metadata = pageMetadata({
   path: "/terms",
 });
 
-export default function TermsPage() {
-  const { email, phone } = siteConfig.contact;
+export default async function TermsPage() {
+  const { email, phone } = (await getSiteSettings()).contact;
   return (
     <article className="az-container max-w-3xl pt-8 sm:pt-12">
       <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Terms & Conditions" }]} />

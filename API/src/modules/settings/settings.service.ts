@@ -9,6 +9,20 @@ import { db, sql, type SettingRow } from "../../db";
  */
 const nullableAmount = z.number().nonnegative().nullable();
 
+/**
+ * An http(s) link; blank clears it (null). A bare "instagram.com/azmaro" gets
+ * https:// in front, so admins can paste links either way.
+ */
+const profileUrl = z.preprocess(
+  (v) => {
+    if (typeof v !== "string") return v;
+    const t = v.trim();
+    if (!t) return null;
+    return /^[a-z][a-z\d+.-]*:/i.test(t) ? t : `https://${t}`;
+  },
+  z.url({ protocol: /^https?$/, hostname: z.regexes.domain, error: "Enter a full link, e.g. https://www.instagram.com/azmaro" }).max(500).nullable(),
+);
+
 export const settingSchemas = {
   shipping: z.object({
     /** Flat delivery charge in INR; null = "to be confirmed" (not charged). */
@@ -34,7 +48,23 @@ export const settingSchemas = {
     whatsappNumber: z.string().regex(/^\d{10,15}$/).nullable().default(null),
     supportEmail: z.string().email().nullable().default(null),
     supportPhone: z.string().max(20).nullable().default(null),
-    instagramUrl: z.string().url().nullable().default(null),
+  }),
+  branding: z.object({
+    /** Store logo shown in the storefront header, footer and menu; null = the AZMARO text wordmark. Set by the logo upload. */
+    logoUrl: z
+      .string()
+      .regex(/^\/images\/brand\/logo-[a-z0-9]+\.(png|jpg|webp|avif)$/, "Upload the logo instead of entering a path.")
+      .nullable()
+      .default(null),
+  }),
+  /** Social profiles linked from the storefront footer and contact page; null = not shown. */
+  social: z.object({
+    instagramUrl: profileUrl.default(null),
+    facebookUrl: profileUrl.default(null),
+    youtubeUrl: profileUrl.default(null),
+    xUrl: profileUrl.default(null),
+    pinterestUrl: profileUrl.default(null),
+    linkedinUrl: profileUrl.default(null),
   }),
 } as const;
 
@@ -65,4 +95,6 @@ export const settingDefaults = () => ({
   payments: settingSchemas.payments.parse({}),
   orders: settingSchemas.orders.parse({}),
   support: settingSchemas.support.parse({}),
+  branding: settingSchemas.branding.parse({}),
+  social: settingSchemas.social.parse({}),
 });

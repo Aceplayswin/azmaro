@@ -4,6 +4,7 @@ import { z } from "zod";
 import { env } from "../../config/env";
 import { readBody } from "../../utils/body";
 import { randomToken } from "../../utils/crypto";
+import { imageExtension } from "../../utils/images";
 import {
   db,
   insert,
@@ -454,14 +455,6 @@ r.patch("/images/:id", { summary: "Approve / reject / edit a product image", aut
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
-/** Accepted image types, recognised by their leading bytes (the Content-Type header alone is not trusted). */
-const IMAGE_SIGNATURES: Array<{ ext: string; test: (b: Buffer) => boolean }> = [
-  { ext: "jpg", test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
-  { ext: "png", test: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
-  { ext: "webp", test: (b) => b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP" },
-  { ext: "avif", test: (b) => b.toString("ascii", 4, 12) === "ftypavif" || b.toString("ascii", 4, 12) === "ftypavis" },
-];
-
 const uploadQuery = z.object({
   alt: z.string().trim().max(255).optional(),
   status: z.enum(["APPROVED", "PENDING_REVIEW", "REJECTED"]).default("APPROVED"),
@@ -483,10 +476,10 @@ r.post("/products/:id/images/upload", {
   );
   if (!product) throw notFound("Product");
   const body = await readBody(req, MAX_UPLOAD_BYTES, `Images must be ${MAX_UPLOAD_BYTES / 1024 / 1024} MB or smaller.`);
-  const kind = IMAGE_SIGNATURES.find((s) => s.test(body));
-  if (!kind) throw unprocessable("Upload a JPEG, PNG, WebP or AVIF image.", undefined, "UNSUPPORTED_IMAGE");
+  const ext = imageExtension(body);
+  if (!ext) throw unprocessable("Upload a JPEG, PNG, WebP or AVIF image.", undefined, "UNSUPPORTED_IMAGE");
 
-  const fileName = `${product.slug}-${randomToken(6).toLowerCase().replace(/[^a-z0-9]/g, "")}.${kind.ext}`;
+  const fileName = `${product.slug}-${randomToken(6).toLowerCase().replace(/[^a-z0-9]/g, "")}.${ext}`;
   const dir = path.resolve(env.WEB_PUBLIC_DIR, "images", "products");
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, fileName), body);

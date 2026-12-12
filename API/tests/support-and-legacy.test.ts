@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import supertest from "supertest";
 import { beforeAll, describe, expect, it } from "vitest";
+import { env } from "../src/config/env";
 import type { BrandRow, NewsletterSubscriberRow, ProductRow } from "../src/db";
 import { adminClient, client, countRows, findRow, getApp, priceProduct, sql, uniqueEmail } from "./helpers";
 
@@ -45,6 +48,37 @@ describe("customer support", () => {
     expect((await api.get("/api/v1/config/public")).body.data.support.whatsappUrl).toBe("https://wa.me/919800000000");
     await admin.put("/api/v1/admin/settings/support", { whatsappNumber: null });
     expect((await admin.put("/api/v1/admin/settings/support", { whatsappNumber: "abc" })).status).toBe(422);
+  });
+
+  it("lets admins set social links and upload or remove the store logo", async () => {
+    const api = supertest(await getApp());
+    const admin = await adminClient();
+    expect((await api.get("/api/v1/config/public")).body.data).toMatchObject({ branding: { logoUrl: null }, social: { instagramUrl: null } });
+
+    const social = await admin.put("/api/v1/admin/settings/social", { instagramUrl: " instagram.com/azmaro ", facebookUrl: "https://www.facebook.com/azmaro" });
+    expect(social.body.data).toMatchObject({ instagramUrl: "https://instagram.com/azmaro", facebookUrl: "https://www.facebook.com/azmaro", youtubeUrl: null });
+    expect((await admin.put("/api/v1/admin/settings/social", { xUrl: "javascript:alert(1)" })).status).toBe(422);
+    expect((await admin.put("/api/v1/admin/settings/social", { xUrl: "not a link" })).status).toBe(422);
+    expect((await api.get("/api/v1/config/public")).body.data.social.instagramUrl).toBe("https://instagram.com/azmaro");
+
+    const logo = (body: Buffer, c = admin) =>
+      c.agent.post("/api/v1/admin/settings/branding/logo").set("X-CSRF-Token", c.csrf).set("Content-Type", "image/png").send(body);
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
+    const uploaded = await logo(png);
+    expect(uploaded.status).toBe(201);
+    const { logoUrl } = uploaded.body.data as { logoUrl: string };
+    expect(logoUrl).toMatch(/^\/images\/brand\/logo-[a-f0-9]{12}\.png$/);
+    expect(readFileSync(path.join(env.WEB_PUBLIC_DIR, logoUrl))).toEqual(png);
+    expect((await api.get("/api/v1/config/public")).body.data.branding.logoUrl).toBe(logoUrl);
+
+    expect((await logo(Buffer.from("<svg onload=alert(1)>"))).status).toBe(422);
+    expect((await admin.put("/api/v1/admin/settings/branding", { logoUrl: "https://example.com/logo.png" })).status).toBe(422);
+    const customer = await client();
+    expect((await logo(png, customer)).status).toBe(401);
+
+    await admin.put("/api/v1/admin/settings/branding", { logoUrl: null });
+    await admin.put("/api/v1/admin/settings/social", { instagramUrl: "", facebookUrl: null });
+    expect((await api.get("/api/v1/config/public")).body.data).toMatchObject({ branding: { logoUrl: null }, social: { instagramUrl: null, facebookUrl: null } });
   });
 
   it("writes an audit log for admin changes", async () => {

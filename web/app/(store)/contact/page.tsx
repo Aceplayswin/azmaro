@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { Mail, MessageCircle, Phone } from "lucide-react";
+import { AtSign, Mail, MessageCircle, Phone } from "lucide-react";
 import { ContactForm } from "@/components/forms/ContactForm";
 import { Accordion } from "@/components/ui/Accordion";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { SectionHeading } from "@/components/ui/SectionHeading";
-import { siteConfig, whatsappHref } from "@/config/site";
+import { whatsappHref } from "@/config/site";
 import { pageMetadata } from "@/lib/seo";
+import { getSiteSettings } from "@/lib/site-settings";
 
 export const metadata = pageMetadata({
   title: "Contact & help",
@@ -13,9 +14,10 @@ export const metadata = pageMetadata({
   path: "/contact",
 });
 
-export default function ContactPage() {
-  const { whatsapp, email, phone } = siteConfig.contact;
-  const wa = whatsappHref("Hello AZMARO, I have a question.");
+export default async function ContactPage() {
+  const { contact, social } = await getSiteSettings();
+  const { whatsapp, email, phone } = contact;
+  const wa = whatsappHref(whatsapp, "Hello AZMARO, I have a question.");
 
   const methods = [
     {
@@ -141,6 +143,23 @@ export default function ContactPage() {
               </li>
             );
           })}
+          {social.length > 0 && (
+            <li className="az-panel p-6">
+              <div className="flex items-center gap-3">
+                <AtSign className="size-4 text-gold" strokeWidth={1.5} aria-hidden />
+                <h2 className="az-label text-gold">Follow us</h2>
+              </div>
+              <ul className="mt-5 flex flex-wrap gap-2" aria-label="AZMARO on social media">
+                {social.map((s) => (
+                  <li key={s.id}>
+                    <a href={s.href} target="_blank" rel="noopener noreferrer" className="az-btn az-btn-secondary az-btn-sm">
+                      {s.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          )}
         </ul>
         <ContactForm />
       </div>

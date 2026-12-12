@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Heart, Menu, Search, ShoppingBag, User } from "lucide-react";
 import { useEffect, useState } from "react";
+import { BrandMark } from "@/components/layout/BrandMark";
+import { useSiteSettings } from "@/components/layout/SiteSettingsProvider";
 import { DesktopNavigation } from "@/components/navigation/DesktopNavigation";
 import { MobileMenuDrawer } from "@/components/navigation/MobileMenuDrawer";
 import { SearchOverlay } from "@/components/navigation/SearchOverlay";
@@ -19,6 +21,7 @@ export function Header() {
   const { count: bagCount } = useCart();
   const { count: wishCount } = useWishlist();
   const user = useSession();
+  const { logoUrl } = useSiteSettings();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -87,13 +90,12 @@ export function Header() {
           </div>
 
           {/* Centre */}
-          <Link
+          <BrandMark
             href="/"
-            className="az-wordmark text-[1.1rem] leading-none tracking-[0.3em] max-[379px]:mr-[-0.3em] min-[380px]:text-[1.45rem] min-[380px]:tracking-[0.42em] sm:text-[1.75rem] xl:text-[2rem]"
-            aria-label="AZMARO home"
-          >
-            Azmaro
-          </Link>
+            logoUrl={logoUrl}
+            wordmarkClassName="text-[1.1rem] leading-none tracking-[0.3em] max-[379px]:mr-[-0.3em] min-[380px]:text-[1.45rem] min-[380px]:tracking-[0.42em] sm:text-[1.75rem] xl:text-[2rem]"
+            logoClassName="h-7 max-w-28 min-[380px]:h-9 min-[380px]:max-w-40 sm:h-10 sm:max-w-56 xl:h-11 xl:max-w-64"
+          />
 
           {/* Right */}
           <div className="flex items-center justify-end gap-0 lg:gap-1 xl:gap-6">

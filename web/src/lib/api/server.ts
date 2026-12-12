@@ -61,6 +61,17 @@ export async function getBrandDetail(slug: string): Promise<{ brand: BrandWithCo
   return get(`/brands/${encodeURIComponent(slug)}`, { allow404: true });
 }
 
+/** Admin-managed store details (GET /api/v1/config/public). */
+export interface PublicConfig {
+  support: { whatsappNumber: string | null; supportEmail: string | null; supportPhone: string | null };
+  branding: { logoUrl: string | null };
+  social: Record<"instagramUrl" | "facebookUrl" | "youtubeUrl" | "xUrl" | "pinterestUrl" | "linkedinUrl", string | null>;
+}
+
+export async function getPublicConfig(): Promise<PublicConfig> {
+  return (await get<{ data: PublicConfig }>("/v1/config/public"))!.data;
+}
+
 /** Which integrations are live – always fetched fresh so test-mode labels are accurate. */
 export async function getIntegrationStatus(): Promise<IntegrationStatus> {
   return (await get<IntegrationStatus>("/status", { fresh: true }))!;

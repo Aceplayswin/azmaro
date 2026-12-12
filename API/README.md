@@ -27,7 +27,7 @@ API/
 │   │   ├── payments/               payment orchestration, Razorpay verify, signed idempotent webhooks, refunds
 │   │   ├── shipping/               serviceability, shipments/AWB, courier webhooks, tracking
 │   │   ├── customers/ · support/   profile + addresses · contact, FAQs, newsletter, public config
-│   │   ├── settings/               admin-editable business settings (delivery charges, COD, policy, WhatsApp)
+│   │   ├── settings/               admin-editable business settings (delivery charges, COD, policy, WhatsApp, logo, social links)
 │   │   ├── admin/                  catalogue, pricing, inventory, orders, customers, coupons, support, settings, dashboard, audit
 │   │   └── legacy/                 compatibility layer for the current web app (/api/*)
 │   ├── integrations/               payments/ (Razorpay, COD, development), shipping/ (Delhivery, development), messaging/
@@ -186,6 +186,8 @@ CRUD, image approval, and the legacy routes used by `web/`.
 | Transactional email (verify / reset / order) | Kept in a development outbox – nothing sent | `EMAIL_WEBHOOK_URL` (email service or automation endpoint) |
 | Contact / newsletter forwarding | Stored in MySQL only | `CONTACT_WEBHOOK_URL`, `NEWSLETTER_WEBHOOK_URL` |
 | WhatsApp / support contacts | `null` (hidden) | `PUT /api/v1/admin/settings/support` |
+| Store logo | `null` → text wordmark | `POST /api/v1/admin/settings/branding/logo` (admin → System → Logo & social links) |
+| Social media links | `null` (hidden) | `PUT /api/v1/admin/settings/social` |
 | Delivery charges | `null` → "to be confirmed" | `PUT /api/v1/admin/settings/shipping` |
 
 Not automated – do these in Delhivery One: printing labels, requesting a pickup, cancelling a booked shipment (cancelling the

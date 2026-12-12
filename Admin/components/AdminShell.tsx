@@ -77,6 +77,7 @@ const NAV: NavGroup[] = [
     icon: Settings,
     items: [
       { href: "/settings", label: "Store settings" },
+      { href: "/branding", label: "Logo & social links" },
       { href: "/integrations", label: "Integrations" },
       { href: "/audit-log", label: "Audit log" },
     ],

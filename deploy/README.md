@@ -44,7 +44,7 @@ The repo is deployed as-is:
 ├── API/      .env (from the API_ENV secret), dist/, node_modules/   → PM2 "azmaro-api"
 ├── Admin/    .env.production (from deploy/env/admin.env), .next/    → PM2 "azmaro-admin"
 ├── web/      .env.production (from deploy/env/web.env), .next/      → PM2 "azmaro-web"
-│             public/images/products/ also holds admin photo uploads
+│             public/images/products/ and public/images/brand/ also hold admin uploads (photos, logo)
 └── deploy/   the scripts below
 
 /etc/nginx/sites-available/azmaro.conf   ← deploy/nginx/azmaro.conf, plus the SSL parts certbot adds

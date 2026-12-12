@@ -92,13 +92,14 @@ jobs:
 
       - name: Upload code to /var/www/azmaro
         # --delete mirrors the repo; excluded paths (node_modules, builds, .env files) and
-        # admin-uploaded product photos on the server are left alone.
+        # admin uploads on the server (product photos, store logo) are left alone.
         run: |
           rsync -az --delete -e "$HOME/bin/ssh" \
             --exclude '.git/' --exclude 'node_modules/' --exclude '.next/' \
             --exclude 'API/dist/' --exclude 'API/mysql-data/' --exclude 'API/coverage/' \
             --exclude '*.pem' --exclude '.env' --exclude '.env.*' --exclude '*.tsbuildinfo' \
             --filter 'P /web/public/images/products/**' \
+            --filter 'P /web/public/images/brand/***' \
             ./ server:$APP_DIR/
 
       - name: Provision server (packages, MySQL, PM2 – skipped when already done)

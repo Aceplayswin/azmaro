@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MessageCircle, Search } from "lucide-react";
+import { BrandMark } from "@/components/layout/BrandMark";
+import { useSiteSettings } from "@/components/layout/SiteSettingsProvider";
 import { Modal } from "@/components/ui/Modal";
 import { whatsappHref } from "@/config/site";
 import { cn } from "@/lib/utils";
@@ -18,12 +20,15 @@ export function MobileMenuDrawer({
   pathname: string;
 }) {
   const router = useRouter();
-  const wa = whatsappHref("Hello AZMARO, I have a question.");
+  const { logoUrl, contact } = useSiteSettings();
+  const wa = whatsappHref(contact.whatsapp, "Hello AZMARO, I have a question.");
 
   return (
     <Modal open={open} onClose={onClose} title="Menu" hideTitle placement="left" className="bg-card">
       <div className="flex min-h-full flex-col px-6 pt-6 pb-8">
-        <span className="az-wordmark text-2xl">Azmaro</span>
+        <div>
+          <BrandMark logoUrl={logoUrl} wordmarkClassName="text-2xl" logoClassName="h-9 max-w-48" />
+        </div>
 
         <form
           role="search"

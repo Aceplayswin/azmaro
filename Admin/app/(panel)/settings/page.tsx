@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
 import { PageTitle } from "@/components/Pager";
-import { Field, NoticeBar, Section, Toggle, type Notice } from "@/components/ui";
-import { api, ApiError, errorMessage } from "@/lib/api";
+import { SettingsGroup as Group } from "@/components/SettingsGroup";
+import { Field, Toggle } from "@/components/ui";
 import { ORDER_STATUS } from "@/lib/format";
 import { useApiResource } from "@/lib/useApiList";
 
@@ -11,63 +11,11 @@ interface Settings {
   shipping: { flatFeeInr: number | null; freeAboveInr: number | null; defaultWeightGrams: number };
   payments: { codEnabled: boolean; codMaxOrderInr: number | null; onlineMethods: Array<"UPI" | "CARD" | "NETBANKING"> };
   orders: { cancellableStatuses: string[]; maxQuantityPerLine: number };
-  support: { whatsappNumber: string | null; supportEmail: string | null; supportPhone: string | null; instagramUrl: string | null };
+  support: { whatsappNumber: string | null; supportEmail: string | null; supportPhone: string | null };
 }
 
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 const str = (v: string) => (v.trim() === "" ? null : v.trim());
-
-function Group<K extends keyof Settings>({
-  name,
-  title,
-  description,
-  initial,
-  children,
-}: {
-  name: K;
-  title: string;
-  description: string;
-  initial: Settings[K];
-  children: (value: Settings[K], set: (patch: Partial<Settings[K]>) => void) => React.ReactNode;
-}) {
-  const [value, setValue] = useState(initial);
-  const [saved, setSaved] = useState(initial);
-  const [notice, setNotice] = useState<Notice>(null);
-  const [busy, setBusy] = useState(false);
-  const dirty = JSON.stringify(value) !== JSON.stringify(saved);
-
-  async function save() {
-    setBusy(true);
-    try {
-      const { data } = await api<Settings[K]>(`/admin/settings/${name}`, { method: "PUT", body: value });
-      setValue(data);
-      setSaved(data);
-      setNotice({ kind: "ok", text: "Saved." });
-    } catch (e) {
-      const field = e instanceof ApiError ? Object.entries(e.fieldErrors)[0] : undefined;
-      setNotice({ kind: "error", text: field ? `${field[0]}: ${field[1]}` : errorMessage(e) });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Section
-      title={title}
-      description={description}
-      actions={
-        <div className="flex items-center gap-3">
-          <NoticeBar notice={notice} />
-          <button className="btn btn-primary btn-sm" disabled={busy || !dirty} onClick={save}>
-            {busy ? "Saving…" : "Save"}
-          </button>
-        </div>
-      }
-    >
-      {children(value, (patch) => setValue((v) => ({ ...v, ...patch })))}
-    </Section>
-  );
-}
 
 export default function SettingsPage() {
   const { data, error } = useApiResource<Settings>("/admin/settings");
@@ -147,9 +95,9 @@ export default function SettingsPage() {
             <Field label="Support email">
               <input className="input" value={v.supportEmail ?? ""} onChange={(e) => set({ supportEmail: str(e.target.value) })} />
             </Field>
-            <Field label="Instagram URL">
-              <input className="input" value={v.instagramUrl ?? ""} onChange={(e) => set({ instagramUrl: str(e.target.value) })} />
-            </Field>
+            <p className="self-end text-xs text-muted sm:pb-2">
+              Instagram and other social profiles: <Link href="/branding" className="text-primary hover:underline">Logo &amp; social links</Link>
+            </p>
           </div>
         )}
       </Group>

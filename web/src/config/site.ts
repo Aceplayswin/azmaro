@@ -1,8 +1,11 @@
 /**
  * Central, editable site configuration.
  *
- * Fill in the contact details below once confirmed. Anything left null is hidden or
- * shown as "to be confirmed" in the UI – never replaced with an invented value.
+ * Contact details, social links and the logo are managed in the admin panel
+ * (System → Store settings / Logo & social links); the contact values below are
+ * only defaults for anything not set there (see src/lib/site-settings.ts).
+ * Anything left null is hidden or shown as "to be confirmed" in the UI – never
+ * replaced with an invented value.
  */
 
 interface ContactDetails {
@@ -10,12 +13,13 @@ interface ContactDetails {
   whatsapp: string | null;
   email: string | null;
   phone: string | null;
+  /** Instagram handle without "@", e.g. azmaroperfumes */
   instagram: string | null;
 }
 
 const contact: ContactDetails = {
   whatsapp: null,
-  email: null,
+  email: "contact@azmaroperfumes.in",
   phone: null,
   instagram: null,
 };
@@ -60,8 +64,7 @@ export const siteConfig = {
 
 export type SiteConfig = typeof siteConfig;
 
-export const whatsappHref = (message?: string): string | null => {
-  const number = siteConfig.contact.whatsapp;
+export const whatsappHref = (number: string | null, message?: string): string | null => {
   if (!number) return null;
   const digits = number.replace(/\D/g, "");
   return `https://wa.me/${digits}${message ? `?text=${encodeURIComponent(message)}` : ""}`;

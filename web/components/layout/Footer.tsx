@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { BrandMark } from "@/components/layout/BrandMark";
 import { siteConfig, whatsappHref } from "@/config/site";
+import type { SiteSettings } from "@/types/site";
 
 const columns = [
   {
@@ -32,13 +34,13 @@ const columns = [
   },
 ];
 
-export function Footer() {
-  const { email, instagram } = siteConfig.contact;
-  const wa = whatsappHref();
+export function Footer({ settings }: { settings: SiteSettings }) {
+  const { logoUrl, contact, social } = settings;
+  const wa = whatsappHref(contact.whatsapp);
   const connect = [
     { label: "WhatsApp", href: wa ?? "/contact", external: Boolean(wa) },
-    { label: "Instagram", href: instagram ?? "/contact", external: Boolean(instagram) },
-    { label: "Email", href: email ? `mailto:${email}` : "/contact", external: false },
+    ...social.map((s) => ({ label: s.label, href: s.href, external: true })),
+    { label: "Email", href: contact.email ? `mailto:${contact.email}` : "/contact", external: false },
   ];
   const linkCls = "text-[0.8rem] tracking-[0.04em] text-ink-2 transition-colors hover:text-gold-light";
 
@@ -46,9 +48,7 @@ export function Footer() {
     <footer className="mt-24 border-t border-line-soft bg-bg-2">
       <div className="az-container grid grid-cols-2 gap-x-6 gap-y-10 py-14 sm:grid-cols-4 lg:grid-cols-[1.6fr_repeat(4,1fr)] lg:gap-8 lg:py-16">
         <div className="col-span-2 sm:col-span-4 lg:col-span-1">
-          <Link href="/" className="az-wordmark text-3xl" aria-label="AZMARO home">
-            Azmaro
-          </Link>
+          <BrandMark href="/" logoUrl={logoUrl} wordmarkClassName="text-3xl" logoClassName="h-12 max-w-60" />
           <p className="mt-4 max-w-xs text-[0.8rem] leading-relaxed text-ink-2">{siteConfig.description}</p>
         </div>
 

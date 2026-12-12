@@ -1,3 +1,6 @@
+import os from "node:os";
+import path from "node:path";
+
 /** Environment shared by global setup and every test worker. */
 export function applyTestEnv() {
   try {
@@ -31,6 +34,8 @@ export function applyTestEnv() {
     EMAIL_WEBHOOK_URL: "",
     CONTACT_WEBHOOK_URL: "",
     NEWSLETTER_WEBHOOK_URL: "",
+    // Uploads (logo, product photos) go to a scratch folder, never the real storefront.
+    WEB_PUBLIC_DIR: path.join(os.tmpdir(), "azmaro-test-web-public"),
   });
   return { url, dbName };
 }

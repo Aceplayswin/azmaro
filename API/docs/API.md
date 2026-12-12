@@ -215,7 +215,7 @@ integration modes). `GET /health` – liveness + DB connectivity.
 | Customers | `GET /admin/customers`, `GET/PATCH /admin/customers/:id { isActive?, role? }` |
 | Coupons | `GET/POST /admin/coupons`, `PATCH/DELETE /admin/coupons/:id` |
 | Support | `GET/PATCH /admin/contact-messages`, `GET /admin/newsletter-subscribers?format=json\|csv`, `GET/POST/PATCH/DELETE /admin/faqs` |
-| Settings | `GET /admin/settings`, `PUT /admin/settings/:key` (`shipping`, `payments`, `orders`, `support`), `GET /admin/integrations` |
+| Settings | `GET /admin/settings`, `PUT /admin/settings/:key` (`shipping`, `payments`, `orders`, `support`, `branding`, `social`), `POST /admin/settings/branding/logo` (raw image body), `GET /admin/integrations` |
 | Audit | `GET /admin/audit-log` |
 
 Full request schemas for every endpoint are in Swagger.

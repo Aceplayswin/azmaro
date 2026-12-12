@@ -4,7 +4,7 @@ import { siteConfig } from "@/config/site";
 import { getPublicConfig, type PublicConfig } from "@/lib/api/server";
 import type { SiteSettings, SocialLink } from "@/types/site";
 
-const SOCIAL_NETWORKS: Array<{ id: SocialLink["id"]; key: keyof PublicConfig["social"]; label: string }> = [
+const SOCIAL_NETWORKS: Array<{ id: SocialLink["id"]; key: keyof NonNullable<PublicConfig["social"]>; label: string }> = [
   { id: "instagram", key: "instagramUrl", label: "Instagram" },
   { id: "facebook", key: "facebookUrl", label: "Facebook" },
   { id: "youtube", key: "youtubeUrl", label: "YouTube" },
@@ -30,13 +30,13 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
     return null;
   });
   const { contact } = siteConfig;
-  const social = { ...config?.social, instagramUrl: config?.social.instagramUrl ?? fallbackInstagramUrl() };
+  const social = { ...config?.social, instagramUrl: config?.social?.instagramUrl ?? fallbackInstagramUrl() };
   return {
-    logoUrl: config?.branding.logoUrl ?? null,
+    logoUrl: config?.branding?.logoUrl ?? null,
     contact: {
-      whatsapp: config?.support.whatsappNumber ?? contact.whatsapp,
-      email: config?.support.supportEmail ?? contact.email,
-      phone: config?.support.supportPhone ?? contact.phone,
+      whatsapp: config?.support?.whatsappNumber ?? contact.whatsapp,
+      email: config?.support?.supportEmail ?? contact.email,
+      phone: config?.support?.supportPhone ?? contact.phone,
     },
     social: SOCIAL_NETWORKS.flatMap(({ id, key, label }) => {
       const href = social[key];

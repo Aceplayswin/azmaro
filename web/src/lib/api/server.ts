@@ -62,10 +62,14 @@ export async function getBrandDetail(slug: string): Promise<{ brand: BrandWithCo
 }
 
 /** Admin-managed store details (GET /api/v1/config/public). */
+/**
+ * Everything is optional: deploy.sh builds the storefront while the previous API
+ * is still running, so a build can see an older response that lacks newer keys.
+ */
 export interface PublicConfig {
-  support: { whatsappNumber: string | null; supportEmail: string | null; supportPhone: string | null };
-  branding: { logoUrl: string | null };
-  social: Record<"instagramUrl" | "facebookUrl" | "youtubeUrl" | "xUrl" | "pinterestUrl" | "linkedinUrl", string | null>;
+  support?: { whatsappNumber?: string | null; supportEmail?: string | null; supportPhone?: string | null };
+  branding?: { logoUrl?: string | null };
+  social?: Partial<Record<"instagramUrl" | "facebookUrl" | "youtubeUrl" | "xUrl" | "pinterestUrl" | "linkedinUrl", string | null>>;
 }
 
 export async function getPublicConfig(): Promise<PublicConfig> {

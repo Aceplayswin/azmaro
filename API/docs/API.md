@@ -198,7 +198,7 @@ open Razorpay Checkout with `keyId`, `providerOrderId`, `amountPaise`, `prefill`
 
 `POST /contact { name, email, phone?, orderNumber?, message }` · `POST /newsletter/subscribe { email }` ·
 `POST /newsletter/unsubscribe { token }` · `GET /faqs` · `GET /config/public` (support contacts incl. WhatsApp URL,
-integration modes). `GET /health` – liveness + DB connectivity.
+homepage banner, logo, social links and integration modes). `GET /health` – liveness + DB connectivity.
 
 ### Admin – `/admin/*` (Admin; permission per route)
 
@@ -215,7 +215,7 @@ integration modes). `GET /health` – liveness + DB connectivity.
 | Customers | `GET /admin/customers`, `GET/PATCH /admin/customers/:id { isActive?, role? }` |
 | Coupons | `GET/POST /admin/coupons`, `PATCH/DELETE /admin/coupons/:id` |
 | Support | `GET/PATCH /admin/contact-messages`, `GET /admin/newsletter-subscribers?format=json\|csv`, `GET/POST/PATCH/DELETE /admin/faqs` |
-| Settings | `GET /admin/settings`, `PUT /admin/settings/:key` (`shipping`, `payments`, `orders`, `support`, `branding`, `social`), `POST /admin/settings/branding/logo` (raw image body), `GET /admin/integrations` |
+| Settings | `GET /admin/settings`, `PUT /admin/settings/:key` (`shipping`, `payments`, `orders`, `support`, `branding`, `social`, `hero`), `POST /admin/settings/branding/logo` (raw image body), `POST /admin/settings/hero/image` (raw image up to 8 MB, returns an `imageUrl` to publish with the copy), `GET /admin/integrations` |
 | Audit | `GET /admin/audit-log` |
 
 Full request schemas for every endpoint are in Swagger.

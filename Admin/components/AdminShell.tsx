@@ -62,7 +62,14 @@ const NAV: NavGroup[] = [
       { href: "/newsletter", label: "Newsletter" },
     ],
   },
-  { label: "Marketing", icon: Megaphone, items: [{ href: "/coupons", label: "Coupons" }] },
+  {
+    label: "Marketing",
+    icon: Megaphone,
+    items: [
+      { href: "/coupons", label: "Coupons" },
+      { href: "/homepage-banner", label: "Homepage banner" },
+    ],
+  },
   { label: "Reports", icon: BarChart3, items: [{ href: "/reports", label: "Sales report" }] },
   {
     label: "Support",

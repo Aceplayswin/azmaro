@@ -100,6 +100,7 @@ jobs:
             --exclude '*.pem' --exclude '.env' --exclude '.env.*' --exclude '*.tsbuildinfo' \
             --filter 'P /web/public/images/products/**' \
             --filter 'P /web/public/images/brand/***' \
+            --filter 'P /web/public/images/campaigns/uploads/***' \
             ./ server:$APP_DIR/
 
       - name: Provision server (packages, MySQL, PM2 – skipped when already done)

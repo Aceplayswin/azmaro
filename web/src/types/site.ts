@@ -7,6 +7,7 @@ export interface SocialLink {
 }
 
 export interface SiteSettings {
+  hero: HomepageBanner;
   /** Uploaded logo (a path under /public), or null to show the text wordmark. */
   logoUrl: string | null;
   contact: {
@@ -17,4 +18,18 @@ export interface SiteSettings {
   };
   /** Social profiles that have a link, in display order. */
   social: SocialLink[];
+}
+
+export interface HomepageBanner {
+  imageUrl: string | null;
+  imageAlt: string;
+  eyebrow: string;
+  headline: string;
+  highlight: string;
+  ending: string;
+  description: string;
+  primaryLabel: string;
+  primaryHref: string;
+  secondaryLabel: string;
+  secondaryHref: string;
 }

@@ -81,6 +81,28 @@ describe("customer support", () => {
     expect((await api.get("/api/v1/config/public")).body.data).toMatchObject({ branding: { logoUrl: null }, social: { instagramUrl: null, facebookUrl: null } });
   });
 
+  it("publishes the uploaded homepage image and copy together", async () => {
+    const api = supertest(await getApp());
+    const admin = await adminClient();
+    const original = (await admin.get("/api/v1/admin/settings")).body.data.hero;
+    expect(original).toMatchObject({ headline: "The art of", imageUrl: null });
+    const image = readFileSync(path.resolve("../web/public/images/campaigns/hero.webp"));
+    const upload = await admin.agent.post("/api/v1/admin/settings/hero/image")
+      .set("X-CSRF-Token", admin.csrf).set("Content-Type", "image/webp").send(image);
+    expect(upload.status).toBe(201);
+    const { imageUrl } = upload.body.data;
+    expect(readFileSync(path.join(env.WEB_PUBLIC_DIR, imageUrl))).toEqual(image);
+    const publicBanner = async () => (await api.get("/api/v1/config/public")).body.data.hero;
+    expect(await publicBanner()).toEqual(original);
+    const campaign = { ...original, imageUrl, headline: "Winter fragrances", highlight: "", primaryHref: "/shop?sort=newest" };
+    expect((await admin.put("/api/v1/admin/settings/hero", campaign)).status).toBe(200);
+    expect(await publicBanner()).toEqual(campaign);
+    expect((await admin.put("/api/v1/admin/settings/hero", { primaryHref: "//example.com" })).status).toBe(422);
+    expect(await publicBanner()).toEqual(campaign);
+    expect((await admin.put("/api/v1/admin/settings/hero", original)).status).toBe(200);
+    expect(await publicBanner()).toEqual(original);
+  });
+
   it("writes an audit log for admin changes", async () => {
     const admin = await adminClient();
     await admin.put("/api/v1/admin/settings/orders", { maxQuantityPerLine: 10 });

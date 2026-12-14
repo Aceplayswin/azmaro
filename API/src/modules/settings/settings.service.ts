@@ -8,6 +8,7 @@ import { db, sql, type SettingRow } from "../../db";
  * contact numbers) is invented: unknown values default to null.
  */
 const nullableAmount = z.number().nonnegative().nullable();
+const storefrontPath = z.string().trim().max(500).regex(/^\/(?!\/)[^\\\s]*$/, "Enter a storefront path starting with /, such as /shop.");
 
 /**
  * An http(s) link; blank clears it (null). A bare "instagram.com/azmaro" gets
@@ -24,6 +25,19 @@ const profileUrl = z.preprocess(
 );
 
 export const settingSchemas = {
+  hero: z.object({
+    imageUrl: z.string().regex(/^\/images\/campaigns\/uploads\/[a-f0-9]{64}\.(png|jpg|webp|avif)$/, "Choose a banner image to upload.").nullable().default(null),
+    imageAlt: z.string().trim().max(250).default("Gold perfume bottle with a pearl stopper on black marble in warm golden light"),
+    eyebrow: z.string().trim().max(100).default("Middle Eastern fragrances"),
+    headline: z.string().trim().min(1).max(120).default("The art of"),
+    highlight: z.string().trim().max(80).default("authentic"),
+    ending: z.string().trim().max(120).default("scent."),
+    description: z.string().trim().max(600).default("Discover a considered collection of Middle Eastern perfumery – from everyday signatures to statement-making blends."),
+    primaryLabel: z.string().trim().min(1).max(60).default("Shop all"),
+    primaryHref: storefrontPath.default("/shop"),
+    secondaryLabel: z.string().trim().min(1).max(60).default("Explore brands"),
+    secondaryHref: storefrontPath.default("/brands"),
+  }),
   shipping: z.object({
     /** Flat delivery charge in INR; null = "to be confirmed" (not charged). */
     flatFeeInr: nullableAmount.default(null),
@@ -88,6 +102,7 @@ export async function updateSetting<K extends SettingKey>(key: K, patch: unknown
 
 /** Defaults written by the seed (optionally from env for delivery fees). */
 export const settingDefaults = () => ({
+  hero: settingSchemas.hero.parse({}),
   shipping: settingSchemas.shipping.parse({
     flatFeeInr: env.DELIVERY_FLAT_FEE_INR ?? null,
     freeAboveInr: env.DELIVERY_FREE_ABOVE_INR ?? null,

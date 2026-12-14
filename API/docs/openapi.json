@@ -541,7 +541,7 @@
         "tags": [
           "Support"
         ],
-        "summary": "Public storefront configuration (support contacts incl. WhatsApp, logo, social links, integration status)",
+        "summary": "Public storefront configuration (support contacts incl. WhatsApp, logo, social links, homepage banner, integration status)",
         "security": [],
         "parameters": [],
         "responses": {
@@ -9204,12 +9204,125 @@
         }
       }
     },
+    "/api/v1/admin/settings/hero/image": {
+      "post": {
+        "tags": [
+          "Admin · System"
+        ],
+        "summary": "Upload a homepage banner image (PNG / JPEG / WebP / AVIF, max 8 MB)",
+        "description": "Returns an imageUrl to publish with the banner copy using PUT /admin/settings/hero.\n\nRequires permission `settings:write`.",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "description": "Response payload"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "pagination": {
+                          "$ref": "#/components/schemas/Pagination"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden / CSRF token missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/settings/{key}": {
       "put": {
         "tags": [
           "Admin · System"
         ],
-        "summary": "Update one settings group (shipping | payments | orders | support | branding | social)",
+        "summary": "Update one settings group (shipping | payments | orders | support | branding | social | hero)",
         "description": "Partial updates are merged and validated. Secrets (API keys) are NOT settings – they live in environment variables.\n\nRequires permission `settings:write`.",
         "security": [
           {

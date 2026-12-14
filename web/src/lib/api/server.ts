@@ -2,6 +2,7 @@ import "server-only";
 import { API_URL } from "@/config/api";
 import type { BrandWithCount, Product, ProductSummary } from "@/types/catalogue";
 import type { IntegrationStatus } from "@/types/api";
+import type { HomepageBanner } from "@/types/site";
 
 /**
  * Server-side client for the AZMARO API (used by Server Components, sitemap, etc.).
@@ -67,6 +68,7 @@ export async function getBrandDetail(slug: string): Promise<{ brand: BrandWithCo
  * is still running, so a build can see an older response that lacks newer keys.
  */
 export interface PublicConfig {
+  hero?: Partial<HomepageBanner>;
   support?: { whatsappNumber?: string | null; supportEmail?: string | null; supportPhone?: string | null };
   branding?: { logoUrl?: string | null };
   social?: Partial<Record<"instagramUrl" | "facebookUrl" | "youtubeUrl" | "xUrl" | "pinterestUrl" | "linkedinUrl", string | null>>;

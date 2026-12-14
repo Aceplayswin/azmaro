@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { siteConfig } from "@/config/site";
+import { EDITORIAL_IMAGES } from "@/data/editorial-images";
 import { getPublicConfig, type PublicConfig } from "@/lib/api/server";
 import type { SiteSettings, SocialLink } from "@/types/site";
 
@@ -32,6 +33,20 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
   const { contact } = siteConfig;
   const social = { ...config?.social, instagramUrl: config?.social?.instagramUrl ?? fallbackInstagramUrl() };
   return {
+    hero: {
+      imageUrl: null,
+      imageAlt: EDITORIAL_IMAGES.hero.alt,
+      eyebrow: "Middle Eastern fragrances",
+      headline: "The art of",
+      highlight: "authentic",
+      ending: "scent.",
+      description: "Discover a considered collection of Middle Eastern perfumery – from everyday signatures to statement-making blends.",
+      primaryLabel: "Shop all",
+      primaryHref: "/shop",
+      secondaryLabel: "Explore brands",
+      secondaryHref: "/brands",
+      ...config?.hero,
+    },
     logoUrl: config?.branding?.logoUrl ?? null,
     contact: {
       whatsapp: config?.support?.whatsappNumber ?? contact.whatsapp,

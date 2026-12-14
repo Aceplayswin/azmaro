@@ -2,6 +2,7 @@ import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { ButtonLink } from "@/components/ui/Button";
 import { EDITORIAL_IMAGES } from "@/data/editorial-images";
+import { getSiteSettings } from "@/lib/site-settings";
 
 /**
  * Campaign hero with no framed image box.
@@ -9,16 +10,17 @@ import { EDITORIAL_IMAGES } from "@/data/editorial-images";
  *   so the headline never covers the bottle.
  * - Tablet/desktop: the photograph bleeds off the right edge behind the copy and fades into the background.
  */
-export function Hero() {
-  const img = EDITORIAL_IMAGES.hero;
+export async function Hero() {
+  const { hero } = await getSiteSettings();
 
   return (
     <section aria-labelledby="hero-title" className="relative isolate overflow-hidden border-b border-line-soft bg-bg">
       {/* Campaign photograph */}
       <div className="relative aspect-[5/4] w-full sm:absolute sm:inset-y-0 sm:right-0 sm:-z-10 sm:aspect-auto sm:w-[60%] lg:w-[64%]">
         <Image
-          src={img.src}
-          alt={img.alt}
+          src={hero.imageUrl ?? EDITORIAL_IMAGES.hero.src}
+          alt={hero.imageAlt}
+          unoptimized={Boolean(hero.imageUrl)}
           fill
           priority
           sizes="(min-width: 1024px) 64vw, (min-width: 640px) 60vw, 100vw"
@@ -36,22 +38,23 @@ export function Hero() {
 
       <div className="az-container relative -mt-6 pb-12 sm:mt-0 sm:flex sm:min-h-[32rem] sm:items-center sm:py-16 lg:min-h-[40rem] lg:py-24">
         <div className="az-anim-rise relative sm:max-w-[50%] lg:max-w-[44%]">
-          <p className="az-eyebrow">Middle Eastern fragrances</p>
-          <h1 id="hero-title" className="az-display mt-4 sm:mt-7">
-            The art of
-            <br />
-            <span className="italic text-gold-light">authentic</span> scent.
+          {hero.eyebrow && <p className="az-eyebrow">{hero.eyebrow}</p>}
+          <h1 id="hero-title" className="az-display mt-4 break-words sm:mt-7">
+            {hero.headline}
+            {(hero.highlight || hero.ending) && <br />}
+            {hero.highlight && <span className="italic text-gold-light">{hero.highlight}</span>}
+            {hero.highlight && hero.ending && " "}{hero.ending}
           </h1>
-          <p className="mt-4 max-w-md text-[0.9rem] leading-relaxed text-ink-2 sm:mt-7 sm:text-base">
-            Discover a considered collection of Middle Eastern perfumery – from everyday signatures to statement-making blends.
-          </p>
+          {hero.description && (
+            <p className="mt-4 max-w-md break-words text-[0.9rem] leading-relaxed text-ink-2 sm:mt-7 sm:text-base">{hero.description}</p>
+          )}
           <div className="mt-7 flex flex-col gap-3 sm:mt-10 sm:flex-row sm:flex-wrap">
-            <ButtonLink href="/shop" className="group">
-              Shop all
+            <ButtonLink href={hero.primaryHref} className="group">
+              {hero.primaryLabel}
               <ArrowRight className="size-3.5 transition-transform duration-300 group-hover:translate-x-1" aria-hidden />
             </ButtonLink>
-            <ButtonLink href="/brands" variant="secondary" className="max-sm:hidden">
-              Explore brands
+            <ButtonLink href={hero.secondaryHref} variant="secondary" className="max-sm:hidden">
+              {hero.secondaryLabel}
               <ArrowRight className="size-3.5" aria-hidden />
             </ButtonLink>
           </div>

@@ -1,5 +1,5 @@
-import { randomBytes } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { createHash, randomBytes } from "node:crypto";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { env, integrations } from "../../config/env";
@@ -122,8 +122,33 @@ r.post("/settings/branding/logo", {
   return created(res, value, "Logo uploaded.");
 });
 
+r.post("/settings/hero/image", {
+  summary: "Upload a homepage banner image (PNG / JPEG / WebP / AVIF, max 8 MB)",
+  description: "Returns an imageUrl to publish with the banner copy using PUT /admin/settings/hero.",
+  auth: "admin",
+  permission: "settings:write",
+  successStatus: 201,
+}, async (req, res) => {
+  const body = await readBody(req, 8 * 1024 * 1024, "The banner image must be 8 MB or smaller.");
+  const ext = imageExtension(body);
+  if (!ext) throw unprocessable("Upload a PNG, JPEG, WebP or AVIF image.", undefined, "UNSUPPORTED_IMAGE");
+
+  const fileName = `${createHash("sha256").update(body).digest("hex")}.${ext}`;
+  const dir = path.resolve(env.WEB_PUBLIC_DIR, "images", "campaigns", "uploads");
+  await mkdir(dir, { recursive: true });
+  // A repeated upload can already be live. Only expose a complete file under its public URL.
+  const tempPath = path.join(dir, `.${randomBytes(12).toString("hex")}.tmp`);
+  try {
+    await writeFile(tempPath, body);
+    await rename(tempPath, path.join(dir, fileName));
+  } finally {
+    await rm(tempPath, { force: true });
+  }
+  return created(res, { imageUrl: `/images/campaigns/uploads/${fileName}` }, "Banner image uploaded.");
+});
+
 r.put("/settings/:key", {
-  summary: "Update one settings group (shipping | payments | orders | support | branding | social)",
+  summary: "Update one settings group (shipping | payments | orders | support | branding | social | hero)",
   description: "Partial updates are merged and validated. Secrets (API keys) are NOT settings – they live in environment variables.",
   auth: "admin",
   permission: "settings:write",

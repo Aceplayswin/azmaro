@@ -36,3 +36,4 @@ API/data/image-reconciliation.json
 API/src/generated/
 API/coverage/
 API/.env.test
+web/public/images/campaigns/uploads/

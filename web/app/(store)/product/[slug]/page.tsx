@@ -4,6 +4,7 @@ import { ProductCard } from "@/components/products/ProductCard";
 import { ProductGallery } from "@/components/products/ProductGallery";
 import { ProductInfo } from "@/components/products/ProductInfo";
 import { ProductPurchasePanel } from "@/components/products/ProductPurchasePanel";
+import { UnboxingNotice } from "@/components/products/UnboxingNotice";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { siteConfig } from "@/config/site";
@@ -98,6 +99,10 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
 
             <div className="mt-8">
               <ProductPurchasePanel product={summary} />
+            </div>
+
+            <div className="mt-8">
+              <UnboxingNotice />
             </div>
 
             <div className="mt-10">
